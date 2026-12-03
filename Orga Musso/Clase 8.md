@@ -552,11 +552,617 @@ La unidad de control puede generar señales que se transmiten mediante el bus de
 
 ![[Pasted image 20261022013742.png]]
 
+# Mapa de Memoria de un Sistema
+
+## 1. Definición
+
+El mapa de memoria representa la asignación dada al espacio de direcciones de un sistema.
+
+Determina qué función cumple cada rango de direcciones.
+
+Las direcciones pueden estar asignadas a:
+
+- Memoria RAM.
+- Sistema operativo.
+- Programas y datos del usuario.
+- Pila del sistema.
+- Dispositivos de entrada y salida.
+- Espacios sin asignar.
+
+> [!important]
+> El mapa de memoria no representa necesariamente la cantidad de memoria RAM física instalada, sino la distribución del espacio de direcciones.
+
+---
+
+## 2. Espacio direccionable
+
+El espacio direccionable es el conjunto de todas las direcciones que puede representar un procesador.
+
+Para un procesador con direcciones de n bits:
+
+$$
+Cantidad\ de\ direcciones = 2^n
+$$
+
+En ARC, las direcciones tienen 32 bits:
+
+$$
+2^{32} = 4.294.967.296
+$$
+
+El rango de direcciones posibles es:
+
+$$
+0 \leq direccion \leq 2^{32}-1
+$$
+
+Como cada dirección identifica un byte:
+
+$$
+2^{32}\ bytes = 4\ GiB
+$$
+
+> [!warning]
+> Tener un espacio direccionable de 4 GiB no significa tener necesariamente 4 GiB de RAM física instalada.
+
+---
+
+## 3. Distribución del mapa de memoria
+
+En el ejemplo estudiado de ARC:
+
+```text
+0
++---------------------------+
+| Sistema operativo         |
++---------------------------+ 2048
+| User Space                |
+| Programas y datos         |
++---------------------------+
+|                           |
+| Espacio disponible        |
+|                           |
++---------------------------+ Stack Pointer
+| System Stack              |
+| Pila del sistema          |
++---------------------------+ Límite de la pila
+| I/O Space                 |
+| Disco                     |
+| Terminal                  |
+| Impresora                 |
++---------------------------+
+2^32 - 1 (último byte)
+```
+
+### Sistema operativo
+
+Espacio reservado para el sistema operativo.
+
+### User Space
+
+Espacio destinado a almacenar las instrucciones y los datos de los programas del usuario.
+
+En los ejercicios de ARC utilizamos:
+
+```asm
+.org 2048
+```
+
+Esto permite ubicar el código o los datos a partir del comienzo del espacio de usuario de este mapa.
+
+### System Stack
+
+Espacio destinado a la pila.
+
+- El Stack Pointer indica el tope de la pila.
+- En ARC se utiliza `%r14` como Stack Pointer.
+- La pila crece hacia direcciones menores.
+- Cada palabra ocupa 4 bytes.
+
+### I/O Space
+
+Espacio de direcciones asignado a dispositivos de entrada y salida.
+
+Por ejemplo:
+
+- Disco.
+- Terminal.
+- Impresora.
+
+Estas direcciones no necesariamente corresponden a memoria RAM física.
+
+---
+
+## 4. Diferencia entre espacio direccionable y mapa de memoria
+
+El tamaño del espacio direccionable depende del procesador.
+
+La distribución del mapa de memoria depende del sistema.
+
+Dos sistemas que utilizan el mismo procesador pueden tener diferentes mapas de memoria.
+
+Esto se debe a que pueden tener:
+
+- Diferentes cantidades de RAM.
+- Diferentes dispositivos.
+- Diferentes regiones reservadas.
+- Diferentes asignaciones de direcciones.
+
+| Espacio direccionable | Mapa de memoria |
+|---|---|
+| Depende del procesador | Depende del sistema |
+| Determina las direcciones posibles | Determina la función de cada dirección |
+| Depende del tamaño de las direcciones | Depende de la organización del hardware y del sistema |
+
+> [!important] Concepto fundamental
+> El rango máximo posible depende del procesador.
+>
+> La función asignada a cada segmento depende del sistema.
+
+---
+
+## 5. Dispositivos de entrada y salida
+
+Los dispositivos de entrada y salida también pueden ser accedidos mediante direcciones.
+
+Existen dos formas de organizar estas direcciones.
+
+### Memory-Mapped I/O
+
+Los dispositivos de entrada y salida comparten el mismo espacio de direcciones que la memoria.
+
+Cada dispositivo puede tener uno o varios registros asociados a determinadas direcciones.
+
+La CPU puede utilizar instrucciones como `ld` y `st` para acceder a estos registros.
+
+El hardware decodifica la dirección y determina si corresponde a la RAM o a un dispositivo.
+
+```mermaid
+flowchart TD
+    CPU["CPU"] --> AB["Bus de direcciones"]
+    AB --> DEC["Decodificador de direcciones"]
+    DEC --> RAM["Memoria RAM"]
+    DEC --> DISCO["Disco"]
+    DEC --> TERM["Terminal"]
+    DEC --> IMP["Impresora"]
+```
+
+### Isolated I/O
+
+Los dispositivos utilizan un espacio de direcciones independiente del espacio de memoria.
+
+Para acceder a ellos se utilizan mecanismos específicos de entrada y salida.
+
+### Comparación
+
+| Memory-Mapped I/O | Isolated I/O |
+|---|---|
+| Espacio de direcciones compartido | Espacio de direcciones independiente |
+| Utiliza instrucciones de memoria | Utiliza mecanismos específicos de I/O |
+| Ocupa parte del espacio de direcciones de memoria | No ocupa ese espacio |
+
+El mapa de memoria estudiado en la diapositiva corresponde a un ejemplo de Memory-Mapped I/O.
+
+---
+
+## 6. Relación con los buses del sistema
+
+Cuando la CPU necesita acceder a una dirección:
+
+1. Envía la dirección mediante el Address Bus.
+2. El hardware determina a qué componente corresponde esa dirección.
+3. El Control Bus indica si se desea leer o escribir.
+4. El Data Bus transporta la información.
+
+El componente seleccionado puede ser la RAM o un dispositivo de entrada y salida.
+
+---
+
+## Resumen
+
+> [!summary] Mapa de memoria
+> - Representa la asignación del espacio de direcciones.
+> - El tamaño del espacio direccionable depende del procesador.
+> - La distribución del mapa depende del sistema.
+> - Dos sistemas con el mismo procesador pueden tener mapas diferentes.
+> - No todas las direcciones corresponden a RAM física.
+> - Los dispositivos de entrada y salida también pueden ser accedidos mediante direcciones.
+> - Los dispositivos pueden compartir el espacio de direcciones de memoria o utilizar uno independiente.
+
+
 ![[Pasted image 20261022013817.png]]
 
 ![[Pasted image 20261022014527.png]]
 
+# Microarquitectura: Trayecto de Datos (Datapath)
 
+## Definición
+
+El trayecto de datos o Datapath es el conjunto de componentes y conexiones internas de la CPU que permiten transportar, almacenar y procesar datos durante la ejecución de las instrucciones.
+
+La unidad de control coordina el funcionamiento del Datapath.
+
+---
+
+## 1. Componentes principales
+
+### Register File (Banco de registros)
+
+Es el conjunto de registros internos de la CPU.
+
+En ARC tenemos 32 registros de propósito general, desde `%r0` hasta `%r31`.
+
+Permite seleccionar dos registros origen y un registro destino.
+
+### Register Source 1 (rs1)
+
+Identifica el primer registro origen de una operación.
+
+### Register Source 2 (rs2)
+
+Identifica el segundo registro origen cuando la operación utiliza dos registros como operandos.
+
+### Register Destination (rd)
+
+Identifica el registro destino donde se almacena el resultado.
+
+### ALU (Arithmetic Logic Unit)
+
+Es la unidad aritmético-lógica encargada de realizar operaciones como:
+
+- Suma.
+- Resta.
+- AND.
+- OR.
+- XOR.
+
+Recibe los operandos, realiza la operación seleccionada por la unidad de control y genera un resultado.
+
+### Control Unit (Unidad de control)
+
+Coordina la ejecución de las instrucciones.
+
+Sus funciones incluyen:
+
+- Seleccionar los registros origen.
+- Seleccionar el registro destino.
+- Determinar la operación de la ALU.
+- Habilitar la escritura de registros.
+- Coordinar las operaciones de lectura y escritura de memoria.
+
+### Status to Control Unit
+
+La ALU genera información sobre el resultado de las operaciones.
+
+Esta información permite actualizar los códigos de condición cuando corresponde.
+
+| Flag | Significado |
+|---|---|
+| N | Resultado negativo |
+| Z | Resultado igual a cero |
+| V | Desbordamiento con signo |
+| C | Acarreo |
+
+Las instrucciones con sufijo `cc`, como `addcc` y `andcc`, actualizan los códigos de condición correspondientes.
+
+---
+
+## 2. Diagrama del Datapath
+
+```mermaid
+flowchart TD
+    DB["From Data Bus"] --> RF["Register File"]
+
+    RF --> RS1["rs1"]
+    RF --> RS2["rs2"]
+
+    RS1 --> ALU
+    RS2 --> ALU
+
+    RS1 --> AB["To Address Bus"]
+    RS2 --> DB2["To Data Bus"]
+
+    ALU --> RD["rd"]
+    RD --> RF
+
+    UC["Unidad de control"] -.-> RF
+    UC -.-> ALU
+    ALU -.->|Status| UC
+```
+
+Las flechas continuas representan trayectos de datos y las punteadas representan señales de control o estado.
+
+---
+
+## 3. Ejemplo de ejecución: ADDCC
+
+```asm
+addcc %r1, %r2, %r3
+```
+
+Valores iniciales:
+
+```text
+%r1 = 10
+%r2 = 15
+%r3 = 0
+```
+
+La unidad de control decodifica la instrucción y determina:
+
+```text
+rs1 = %r1
+rs2 = %r2
+rd  = %r3
+
+Operación ALU = ADD
+```
+
+### Paso 1: Decodificación
+
+La unidad de control identifica la operación que debe realizarse y los registros involucrados.
+
+### Paso 2: Lectura de registros
+
+El Register File proporciona los contenidos de los registros origen.
+
+```text
+rs1 = 10
+rs2 = 15
+```
+
+### Paso 3: Envío de operandos
+
+Los contenidos de los registros viajan hacia las entradas de la ALU.
+
+### Paso 4: Ejecución de la operación
+
+La unidad de control configura la ALU para realizar una suma.
+
+$$
+10 + 15 = 25
+$$
+
+### Paso 5: Códigos de condición
+
+Como la instrucción es `addcc`, se actualizan los códigos de condición.
+
+```text
+N = 0
+Z = 0
+V = 0
+C = 0
+```
+
+### Paso 6: Escritura del resultado
+
+El resultado vuelve al Register File mediante el trayecto correspondiente al registro destino (rd).
+
+```text
+%r3 = 25
+```
+
+### Diagrama de ejecución
+
+```mermaid
+flowchart TD
+    R1["%r1 = 10"] --> ALU
+    R2["%r2 = 15"] --> ALU
+    UC["Unidad de control"] -.->|ADD| ALU
+    ALU["ALU: 10 + 15"] --> R3["%r3 = 25"]
+    ALU -.-> FLAGS["N=0, Z=0, V=0, C=0"]
+```
+
+> [!important]
+> Durante la ejecución de la suma, los operandos no necesitan salir de la CPU.
+>
+> La operación ocurre entre el Register File y la ALU.
+>
+> Se utilizan señales de control internas, pero no se necesita acceder a la RAM para realizar la suma.
+
+---
+
+## 4. Conexiones con el System Bus
+
+El Datapath también permite comunicar los registros de la CPU con los buses externos.
+
+### From Data Bus
+
+Permite recibir datos provenientes de la memoria o de dispositivos externos.
+
+Se utiliza, por ejemplo, al cargar un dato mediante `ld`.
+
+### To Address Bus
+
+Permite enviar una dirección hacia el bus de direcciones.
+
+Se utiliza para indicar a qué posición de memoria se quiere acceder.
+
+### To Data Bus
+
+Permite enviar datos hacia el bus de datos.
+
+Se utiliza, por ejemplo, al almacenar un dato mediante `st`.
+
+---
+
+## 5. Ejemplo de lectura de memoria (LD)
+
+```asm
+ld %r1, %r2
+```
+
+Valores iniciales:
+
+```text
+%r1 = 2048
+Memoria[2048] = 50
+```
+
+### Pasos de ejecución
+
+1. La unidad de control selecciona `%r1`.
+2. El contenido de `%r1` viaja hacia el Address Bus.
+3. Se solicita una lectura mediante el Control Bus.
+4. La memoria devuelve el número 50 mediante el Data Bus.
+5. El dato ingresa al Register File mediante From Data Bus.
+6. El número 50 se almacena en `%r2`.
+
+```mermaid
+flowchart TD
+    R1["%r1 = 2048"] --> AB["Address Bus"]
+    AB --> MEM["Memoria"]
+    UC["Unidad de control"] -.->|READ| MEM
+    MEM --> DB["Data Bus: 50"]
+    DB --> R2["%r2 = 50"]
+```
+
+Resultado:
+
+```text
+%r2 = 50
+```
+
+---
+
+## 6. Ejemplo de escritura en memoria (ST)
+
+```asm
+st %r2, %r1
+```
+
+Valores iniciales:
+
+```text
+%r1 = 2048
+%r2 = 50
+```
+
+### Pasos de ejecución
+
+1. La unidad de control selecciona los registros.
+2. El contenido de `%r1` viaja hacia el Address Bus.
+3. El contenido de `%r2` viaja hacia el Data Bus.
+4. Se solicita una escritura mediante el Control Bus.
+5. La memoria almacena el dato en la dirección indicada.
+
+```mermaid
+flowchart TD
+    R1["%r1 = 2048"] --> AB["Address Bus"]
+    R2["%r2 = 50"] --> DB["Data Bus"]
+    AB --> MEM["Memoria"]
+    DB --> MEM
+    UC["Unidad de control"] -.->|WRITE| MEM
+    MEM --> RES["Memoria[2048] = 50"]
+```
+
+Resultado:
+
+```text
+Memoria[2048] = 50
+```
+
+---
+
+## 7. Diferencia entre Datapath y Unidad de Control
+
+| Datapath | Unidad de control |
+|---|---|
+| Transporta y procesa datos | Coordina las operaciones |
+| Contiene registros y ALU | Genera señales de control |
+| Ejecuta las operaciones | Determina qué operación realizar |
+| Transporta los operandos | Selecciona los operandos |
+
+> [!tip] Forma de recordarlo
+> El Datapath es el camino por donde circulan los datos.
+>
+> La unidad de control determina qué camino deben seguir y qué operaciones deben realizarse.
+
+---
+
+## 8. Relación con el ciclo de Fetch
+
+Antes de ejecutar una instrucción, la CPU debe buscarla en memoria utilizando la dirección almacenada en el PC.
+
+El ciclo de ejecución se puede dividir conceptualmente en:
+
+1. Fetch: buscar la instrucción en memoria.
+2. Decode: decodificar la instrucción.
+3. Execute: ejecutar la operación.
+4. Acceso a memoria, si corresponde.
+5. Write Back: almacenar el resultado en un registro, si corresponde.
+
+El Datapath y la unidad de control trabajan conjuntamente para realizar estas etapas.
+
+---
+
+## Resumen
+
+> [!summary] Trayecto de datos
+> - Register File: almacena los registros.
+> - rs1: primer registro origen.
+> - rs2: segundo registro origen.
+> - rd: registro destino.
+> - ALU: realiza operaciones aritméticas y lógicas.
+> - Status: informa sobre el resultado de las operaciones.
+> - Unidad de control: coordina el funcionamiento.
+> - Address Bus: transporta direcciones.
+> - Data Bus: transporta datos.
+> - Control Bus: transporta señales de control.
+
+> [!important]
+> El Datapath permite implementar físicamente las operaciones definidas por la ISA del procesador.
+
+
+
+
+
+
+
+
+
+
+## Unidad de control vs. Bus de control
+
+### Unidad de control (Control Unit)
+
+Componente interno de la CPU encargado de interpretar
+las instrucciones y coordinar su ejecución.
+
+- Decodifica instrucciones.
+- Selecciona los registros.
+- Configura la operación de la ALU.
+- Genera señales de control internas y externas.
+- Coordina los accesos a memoria.
+
+### Bus de control (Control Bus)
+
+Conjunto de líneas de comunicación que transportan
+señales de control entre la CPU, la memoria y los
+dispositivos de entrada y salida.
+
+- Transporta señales de lectura (READ).
+- Transporta señales de escritura (WRITE).
+- Permite sincronizar las transferencias.
+- Transporta señales de interrupción.
+
+> [!important] Diferencia fundamental
+> La unidad de control genera y procesa las señales
+> de control, mientras que el bus de control permite
+> transportarlas entre los componentes del sistema.
+
+### Ejemplos
+
+- ADD: la unidad de control configura la ALU mediante
+  señales internas de la CPU.
+- LD: la unidad de control genera una señal READ que
+  se transmite mediante el bus de control.
+- ST: la unidad de control genera una señal WRITE que
+  se transmite mediante el bus de control.
+
+Durante el fetch de cualquiera de estas instrucciones
+también se utilizan los buses del sistema en el modelo
+simplificado de ARC.
 
 ![[Pasted image 20261022014823.png]]
 
@@ -577,6 +1183,334 @@ La imagen "image_728fb5.png" ilustra el flujo completo de traducción que atravi
 
 
 ![[Pasted image 20261022014953.png]]
+
+
+# Arquitectura ARC (A RISC Computer)
+
+## 1. Arquitectura RISC
+
+RISC significa Reduced Instruction Set Computer
+(computadora con conjunto reducido de instrucciones).
+
+ARC es una arquitectura simplificada basada en un
+subconjunto de SPARC, utilizada con fines educativos.
+
+### Características principales
+
+- Arquitectura de 32 bits.
+- Direccionamiento por bytes.
+- Instrucciones de tamaño fijo de 32 bits.
+- 32 registros de propósito general de 32 bits.
+- Arquitectura Load/Store.
+- Ordenamiento de bytes Big-endian.
+- Program Status Register (PSR).
+
+---
+
+## 2. Direccionamiento por bytes
+
+Aunque ARC trabaja con palabras de 32 bits, cada
+dirección de memoria identifica un byte.
+
+$$
+1\ byte = 8\ bits
+$$
+
+$$
+1\ palabra = 32\ bits = 4\ bytes
+$$
+
+Una palabra almacenada a partir de la dirección
+2048 ocupa cuatro direcciones consecutivas.
+
+| Dirección | Contenido |
+|---|---|
+| 2048 | Byte 0 |
+| 2049 | Byte 1 |
+| 2050 | Byte 2 |
+| 2051 | Byte 3 |
+
+La siguiente palabra alineada comienza en 2052.
+
+### Consecuencias
+
+- El PC normalmente avanza de a 4 bytes.
+- Los vectores de palabras se recorren de a 4 bytes.
+- La pila reserva y libera palabras de a 4 bytes.
+
+### Espacio direccionable
+
+Como las direcciones tienen 32 bits:
+
+$$
+2^{32}\ direcciones = 4\ GiB
+$$
+
+El rango de direcciones posibles es:
+
+$$
+0 \leq direccion \leq 2^{32}-1
+$$
+
+Esto no significa que necesariamente existan
+4 GiB de RAM física.
+
+---
+
+## 3. Big-endian
+
+Big-endian es una forma de ordenar los bytes de
+un dato de varios bytes en memoria.
+
+El byte más significativo (MSB) se almacena en
+la dirección de memoria más baja.
+
+### Ejemplo
+
+Queremos almacenar la palabra:
+
+`0x12345678`
+
+A partir de la dirección 2048.
+
+| Dirección | Big-endian (ARC) | Little-endian |
+|---|---|---|
+| 2048 | 0x12 | 0x78 |
+| 2049 | 0x34 | 0x56 |
+| 2050 | 0x56 | 0x34 |
+| 2051 | 0x78 | 0x12 |
+
+- MSB: Most Significant Byte.
+- LSB: Least Significant Byte.
+
+> [!important]
+> ARC utiliza Big-endian.
+> El byte más significativo se almacena en la
+> dirección más baja.
+
+El valor del número no cambia. Solamente cambia
+el orden de almacenamiento de sus bytes.
+
+---
+
+## 4. Mapa de memoria
+
+El mapa de memoria del modelo ARC estudiado
+se divide en las siguientes regiones:
+
+- Sistema operativo.
+- Espacio del usuario.
+- Espacio disponible.
+- Pila del sistema.
+- Espacio de entrada y salida.
+
+### Sistema operativo
+
+Las primeras 2048 direcciones, desde 0 hasta
+2047, están reservadas para el sistema operativo.
+
+### User Space
+
+Espacio destinado a los programas y datos del
+usuario.
+
+Por eso utilizamos:
+
+```asm
+.org 2048
+```
+
+### System Stack
+
+Espacio destinado a la pila del sistema.
+
+- El Stack Pointer se encuentra en `%r14`.
+- La pila crece hacia direcciones menores.
+- Cada palabra ocupa 4 bytes.
+
+Reservar una palabra:
+
+```asm
+add %r14, -4, %r14
+```
+
+Liberar una palabra:
+
+```asm
+add %r14, 4, %r14
+```
+
+### I/O Space
+
+Espacio destinado a los dispositivos de entrada
+y salida.
+
+Los dispositivos tienen asignadas determinadas
+direcciones dentro del espacio direccionable.
+
+Esto se denomina Memory-Mapped I/O.
+
+---
+
+## 5. Conjunto de instrucciones (ISA)
+
+El conjunto de instrucciones de ARC es un
+subconjunto de SPARC.
+
+Todas las instrucciones ocupan 32 bits (4 bytes).
+
+Esto permite utilizar formatos de instrucciones
+de tamaño fijo.
+
+Ejemplos:
+
+- `add`
+- `addcc`
+- `and`
+- `andcc`
+- `ld`
+- `st`
+- `sethi`
+- `call`
+- `jmpl`
+
+---
+
+## 6. Arquitectura Load/Store
+
+Solamente las instrucciones `ld` y `st` acceden
+explícitamente a los datos de la memoria principal.
+
+- `ld`: lee un dato de memoria y lo carga en un registro.
+- `st`: escribe el contenido de un registro en memoria.
+
+Las operaciones aritméticas y lógicas trabajan
+con registros e inmediatos.
+
+### Ejemplo
+
+```asm
+ld [x], %r1
+ld [y], %r2
+add %r1, %r2, %r3
+st %r3, [z]
+```
+
+1. LD carga el contenido de x en r1.
+2. LD carga el contenido de y en r2.
+3. ADD realiza la suma utilizando la ALU.
+4. ST almacena el resultado en memoria.
+
+```mermaid
+flowchart LR
+    RAM["Memoria"] -->|LD| REG["Registros"]
+    REG --> ALU
+    ALU --> REG
+    REG -->|ST| RAM
+```
+
+> [!note]
+> Todas las instrucciones deben buscarse en
+> memoria durante el fetch.
+>
+> Cuando decimos que solamente LD y ST acceden
+> a memoria, nos referimos al acceso explícito
+> a datos durante la ejecución.
+
+---
+
+## 7. Registros de propósito general
+
+ARC posee 32 registros de 32 bits:
+
+Desde `%r0` hasta `%r31`.
+
+Registros destacados:
+
+| Registro | Función |
+|---|---|
+| %r0 | Siempre contiene cero |
+| %r14 | Stack Pointer, por convención |
+| %r15 | Dirección de llamada guardada por CALL |
+
+Además, existen registros especiales como el
+PC y el PSR.
+
+### Program Counter (PC)
+
+Contiene la dirección utilizada para buscar
+la instrucción que corresponde ejecutar.
+
+Normalmente avanza de a 4 bytes, salvo cuando
+una instrucción modifica el flujo de ejecución.
+
+---
+
+## 8. Program Status Register (PSR)
+
+Es el registro de estado del procesador.
+
+Entre otras cosas, almacena los códigos de
+condición generados por las operaciones de la ALU.
+
+| Flag | Significado |
+|---|---|
+| N | Negative: resultado negativo |
+| Z | Zero: resultado igual a cero |
+| V | Overflow: desbordamiento con signo |
+| C | Carry: acarreo |
+
+Las instrucciones con sufijo `cc` actualizan
+los códigos de condición correspondientes.
+
+### Ejemplo
+
+```asm
+andcc %r1, 1, %r2
+be espar
+```
+
+Si `%r1 = 24`:
+
+$$
+24\ AND\ 1 = 0
+$$
+
+Los códigos de condición quedan:
+
+- N = 0
+- Z = 1
+- V = 0
+- C = 0
+
+La instrucción `be` consulta el flag Z.
+
+Como Z = 1, se realiza el salto a `espar`.
+
+```mermaid
+flowchart LR
+    REG["Registros"] --> ALU
+    ALU --> RES["Resultado"]
+    ALU --> PSR["PSR: N, Z, V, C"]
+    PSR --> UC["Unidad de control"]
+```
+
+---
+
+## Resumen
+
+> [!summary] Características de ARC
+> - Arquitectura RISC de 32 bits.
+> - Direccionamiento por bytes.
+> - Palabras de 4 bytes.
+> - Instrucciones de 4 bytes.
+> - Espacio direccionable de 4 GiB.
+> - 32 registros de propósito general.
+> - Big-endian.
+> - Pila que crece hacia direcciones menores.
+> - Entrada y salida mapeada en memoria.
+> - Arquitectura Load/Store.
+> - PSR para almacenar los códigos de condición.
 
 
 # Assemebler
