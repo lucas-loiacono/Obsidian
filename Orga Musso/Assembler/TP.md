@@ -1020,3 +1020,367 @@ Esta combinación permite construir cualquier constante de 32 bits dentro de un 
 > Las instrucciones `sethi` y `or` no realizan la suma de 3000 y -4000.
 >
 > Construyen la instrucción ADD que posteriormente realizará esa suma.
+
+
+
+
+# Formatos de instrucciones ARC - SETHI vs. instrucciones aritméticas
+
+Todas las instrucciones de ARC ocupan 32 bits (4 bytes), independientemente del formato que utilicen.
+
+Sin embargo, dependiendo del formato, disponemos de una cantidad diferente de bits para representar un operando inmediato.
+
+---
+
+## 1. Cargar una constante directamente
+
+Si quisiéramos cargar una constante de 32 bits sin utilizar `sethi`, podríamos intentar:
+
+```asm
+or %r0, 0x86004002, %r4
+```
+
+La intención sería realizar un OR entre cero y la constante para copiarla en `%r4`.
+
+Sin embargo, esta instrucción no se puede codificar porque la constante es demasiado grande para el campo inmediato.
+
+---
+
+## 2. Formato aritmético/lógico con inmediato (Formato 3)
+
+Este formato es utilizado por instrucciones como:
+
+- `add`
+- `addcc`
+- `and`
+- `andcc`
+- `or`
+- `orn`
+
+### Estructura binaria
+
+```text
+ 31  30 29    25 24     19 18    14 13 12          0
+┌──────┬────────┬─────────┬────────┬───┬─────────────┐
+│  op  │   rd   │   op3   │  rs1   │ i │   simm13    │
+└──────┴────────┴─────────┴────────┴───┴─────────────┘
+ 2 bits  5 bits   6 bits    5 bits  1b    13 bits
+```
+
+| Campo | Tamaño | Función |
+|---|---:|---|
+| `op` | 2 bits | Tipo de instrucción |
+| `rd` | 5 bits | Registro destino |
+| `op3` | 6 bits | Operación específica |
+| `rs1` | 5 bits | Primer registro fuente |
+| `i` | 1 bit | Indica el tipo de segundo operando |
+| `simm13` | 13 bits | Operando inmediato con signo |
+| **Total** | **32 bits** | |
+
+Cuando `i = 1`, el segundo operando es un valor inmediato.
+
+### Cantidad de bits disponibles
+
+Los campos necesarios para identificar la instrucción ocupan:
+
+```text
+2 + 5 + 6 + 5 + 1 = 19 bits
+
+32 - 19 = 13 bits disponibles
+```
+
+Por lo tanto, solamente disponemos de 13 bits para representar el operando inmediato.
+
+### Rango de valores
+
+Como el inmediato de 13 bits utiliza complemento a dos:
+
+```text
+Mínimo = -2^12 = -4096
+Máximo =  2^12 - 1 = 4095
+```
+
+### Ejemplo válido
+
+```asm
+or %r0, 3000, %r4
+```
+
+El número 3000 entra dentro del rango permitido.
+
+Resultado:
+
+```text
+%r4 = 3000
+```
+
+### Ejemplo inválido
+
+```asm
+or %r0, 0x86004002, %r4
+```
+
+La estructura que intentaríamos construir sería:
+
+```text
+┌────┬───────┬────────┬───────┬───┬─────────────┐
+│ 10 │ 00100 │ 000010 │ 00000 │ 1 │   NO ENTRA  │
+└────┴───────┴────────┴───────┴───┴─────────────┘
+  op    rd      op3     rs1    i      simm13
+  2b    5b       6b      5b   1b       13b
+```
+
+El valor que queremos cargar es:
+
+```text
+Hexadecimal: 0x86004002
+
+Binario:
+10000110000000000100000000000010
+```
+
+Este patrón de 32 bits no puede representarse mediante un inmediato de 13 bits con signo.
+
+> [!important]
+> El problema no es que el registro no tenga suficiente capacidad.
+>
+> El registro puede almacenar 32 bits perfectamente. El problema es que el formato de la instrucción solamente permite codificar un inmediato de 13 bits.
+
+---
+
+## 3. Formato de SETHI (Formato 2)
+
+La instrucción `sethi` utiliza un formato diferente que dispone de 22 bits para representar un operando inmediato.
+
+### Estructura binaria
+
+```text
+ 31  30 29    25 24   22 21                         0
+┌──────┬────────┬───────┬────────────────────────────┐
+│  op  │   rd   │  op2  │           imm22            │
+└──────┴────────┴───────┴────────────────────────────┘
+ 2 bits  5 bits   3 bits           22 bits
+```
+
+| Campo | Tamaño | Función |
+|---|---:|---|
+| `op` | 2 bits | Tipo de instrucción |
+| `rd` | 5 bits | Registro destino |
+| `op2` | 3 bits | Operación específica |
+| `imm22` | 22 bits | Operando inmediato |
+| **Total** | **32 bits** | |
+
+### Cantidad de bits disponibles
+
+```text
+2 + 5 + 3 = 10 bits
+
+32 - 10 = 22 bits disponibles
+```
+
+Como `sethi` no necesita un registro fuente (`rs1`), ni un bit que indique el tipo de operando (`i`), y utiliza un código de operación más pequeño, dispone de más espacio para el inmediato.
+
+### Ejemplo
+
+```asm
+sethi %hi(0x86004002), %r4
+```
+
+Su estructura binaria es:
+
+```text
+┌────┬───────┬─────┬────────────────────────┐
+│ 00 │ 00100 │ 100 │ 1000011000000000010000 │
+└────┴───────┴─────┴────────────────────────┘
+  op    rd     op2           imm22
+  2b    5b     3b             22b
+```
+
+Al ejecutarse, `sethi` desplaza el inmediato 10 bits hacia la izquierda y coloca ceros en los 10 bits inferiores.
+
+```text
+┌────────────────────────┬────────────┐
+│ 1000011000000000010000 │ 0000000000 │
+└────────────────────────┴────────────┘
+         22 bits              10 bits
+```
+
+Resultado:
+
+```text
+%r4 = 0x86004000
+```
+
+---
+
+## 4. Comparación de ambos formatos
+
+### Formato 3 - Aritmético/lógico
+
+```text
+┌─────────────────────┬───────────────┐
+│       19 bits       │    13 bits    │
+│ Información de la   │   Operando    │
+│    instrucción      │   inmediato   │
+└─────────────────────┴───────────────┘
+                32 bits
+```
+
+### Formato 2 - SETHI
+
+```text
+┌────────────┬────────────────────────┐
+│  10 bits   │        22 bits         │
+│Información │   Operando inmediato   │
+└────────────┴────────────────────────┘
+                32 bits
+```
+
+| Característica | Formato 3 | Formato 2 (SETHI) |
+|---|---:|---:|
+| Tamaño de la instrucción | 32 bits | 32 bits |
+| Información de la instrucción | 19 bits | 10 bits |
+| Operando inmediato | 13 bits | 22 bits |
+| Registro fuente | Sí | No |
+| Registro destino | Sí | Sí |
+| Campo `i` | Sí | No |
+
+---
+
+## 5. Construir una constante de 32 bits
+
+Aunque `sethi` dispone de 22 bits para el inmediato, tampoco puede cargar por sí sola cualquier constante de 32 bits.
+
+Por eso utilizamos dos instrucciones:
+
+```asm
+sethi %hi(0x86004002), %r4
+or %r4, %lo(0x86004002), %r4
+```
+
+### Paso 1 - Separar la constante
+
+```text
+Valor original: 0x86004002
+
+┌────────────────────────┬────────────┐
+│ 1000011000000000010000 │ 0000000010 │
+└────────────────────────┴────────────┘
+         22 bits              10 bits
+           %hi                  %lo
+```
+
+### Paso 2 - Cargar los bits superiores
+
+```asm
+sethi %hi(0x86004002), %r4
+```
+
+```text
+┌────────────────────────┬────────────┐
+│ 1000011000000000010000 │ 0000000000 │
+└────────────────────────┴────────────┘
+
+%r4 = 0x86004000
+```
+
+### Paso 3 - Completar los bits inferiores
+
+```asm
+or %r4, %lo(0x86004002), %r4
+```
+
+Se realiza la siguiente operación:
+
+```text
+    1000011000000000010000 0000000000
+OR  0000000000000000000000 0000000010
+    ────────────────────────────────
+    1000011000000000010000 0000000010
+```
+
+Resultado final:
+
+```text
+%r4 = 0x86004002
+```
+
+### ¿Por qué ahora sí podemos utilizar OR?
+
+Porque `%lo` solamente extrae los 10 bits inferiores del valor original.
+
+En este caso:
+
+```text
+%lo(0x86004002) = 2
+```
+
+Por lo tanto, la instrucción equivale a:
+
+```asm
+or %r4, 2, %r4
+```
+
+El inmediato de 10 bits entra perfectamente dentro de los 13 bits disponibles en el formato aritmético/lógico.
+
+---
+
+## 6. Diagrama de funcionamiento
+
+```mermaid
+flowchart TD
+    A["Constante de 32 bits"]
+    B{"¿Puede representarse con un inmediato de 13 bits con signo?"}
+    C["Utilizar OR directamente"]
+    D["Separar mediante %hi y %lo"]
+    E["SETHI: cargar 22 bits superiores"]
+    F["OR: completar 10 bits inferiores"]
+    G["Constante cargada en el registro"]
+
+    A --> B
+    B -->|Sí| C
+    B -->|No| D
+    D --> E
+    E --> F
+    F --> G
+    C --> G
+```
+
+---
+
+## 7. Estructura general
+
+Para construir cualquier constante de 32 bits dentro de un registro:
+
+```asm
+sethi %hi(valor), %rd
+or %rd, %lo(valor), %rd
+```
+
+Donde `%rd` representa el registro destino que elijamos.
+
+- `%hi`: extrae los 22 bits superiores.
+- `%lo`: extrae los 10 bits inferiores.
+- `sethi`: carga los bits superiores y pone en cero los inferiores.
+- `or`: completa los bits inferiores sin modificar los superiores.
+
+> [!note]
+> `%hi` y `%lo` son operadores del ensamblador, no instrucciones ejecutadas por el procesador.
+>
+> Las instrucciones que realmente ejecuta el procesador son `sethi` y `or`.
+
+---
+
+> [!summary] Conceptos fundamentales
+> - Todas las instrucciones de ARC ocupan 32 bits.
+> - El formato aritmético/lógico con inmediato utiliza 19 bits para identificar la instrucción y 13 bits para el inmediato.
+> - El formato de `sethi` utiliza 10 bits para identificar la instrucción y 22 bits para el inmediato.
+> - No podemos codificar una constante arbitraria de 32 bits directamente dentro de una instrucción aritmética.
+> - Utilizamos `sethi` para cargar los 22 bits superiores.
+> - Utilizamos `or` para completar los 10 bits inferiores.
+> - La combinación de ambas instrucciones permite construir cualquier constante de 32 bits.
+
+> [!important] Idea principal
+> Es una limitación del formato de las instrucciones, no de la capacidad de los registros.
+>
+> Como todas las instrucciones ocupan 32 bits, no podemos utilizar esos 32 bits exclusivamente para representar una constante, porque también necesitamos identificar qué operación debe realizar el procesador y qué registros debe utilizar.
