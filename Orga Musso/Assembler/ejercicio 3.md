@@ -106,3 +106,52 @@ jmpl %r15+4, %r0    ! Retorna de la subrutina
 ```
 
 Podés pensar en `jmpl %r15+4, %r0` como el equivalente a un `return` de una función en C, pero a nivel de instrucciones del procesador.
+
+
+
+
+
+
+
+
+
+
+
+Exactamente. Si ponés otro registro como destino del `jmpl`, se guarda en ese registro **la dirección de memoria donde se encuentra la propia instrucción** `jmpl`, es decir, el valor del PC antes de realizar el salto.
+
+Por ejemplo:
+
+```
+jmpl %r15 + 4, %r2
+```
+
+Si antes de ejecutarla tenemos:
+
+- `PC = 52` (dirección del `jmpl`).
+    
+- `%r15 = 16` (dirección del `call`).
+    
+
+Después de ejecutarla tendremos:
+
+- `%r2 = 52`
+    
+- `PC = 20` (16 + 4).
+    
+- `%r15 = 16` (no se modifica).
+    
+
+En términos generales, `jmpl` realiza:
+
+```
+rd ← PC
+PC ← rs1 + operando
+```
+
+Por eso, cuando queremos retornar de una subrutina, utilizamos:
+
+```
+jmpl %r15 + 4, %r0
+```
+
+**No nos interesa guardar la dirección desde la cual estamos retornando**, por lo que utilizamos `%r0` para descartar ese valor y evitar sobrescribir otro registro.
