@@ -1087,3 +1087,5 @@ En ambos casos se realiza una suma, pero:
 
 
 ![[Pasted image 20261207153750.png]]
+
+![[Pasted image 20261207162820.png]]
