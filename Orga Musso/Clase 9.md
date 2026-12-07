@@ -1383,3 +1383,607 @@ La cantidad de registros depende de cada arquitectura.
 ![[Pasted image 20261207165528.png]]
 
 ![[Pasted image 20261207165625.png]]
+
+# Trayecto de datos organizado en buses
+
+El **trayecto de datos (Datapath)** es el conjunto de componentes internos del procesador encargados de transportar, almacenar y procesar datos.
+
+Puede estar organizado utilizando uno, dos o tres buses internos.
+
+Cuantos más buses independientes tengamos, más transferencias de datos podremos realizar simultáneamente, reduciendo la cantidad de ciclos de reloj necesarios para ejecutar una operación.
+
+---
+
+## 1. Componentes del trayecto de datos
+
+| Componente | Nombre completo | Función |
+| --- | --- | --- |
+| PC | Program Counter | Contiene la dirección de la instrucción |
+| IR | Instruction Register | Contiene la instrucción actual |
+| MAR | Memory Address Register | Contiene la dirección de memoria a la que se quiere acceder |
+| MDR | Memory Data Register | Contiene el dato leído o que se quiere escribir en memoria |
+| ALU | Arithmetic Logic Unit | Realiza operaciones aritméticas y lógicas |
+| GPR | General Purpose Registers | Registros de propósito general |
+| Buffer | Buffer Register | Almacena temporalmente operandos o resultados |
+| Bus | Bus de datos interno | Transporta datos entre componentes |
+
+> [!IMPORTANT]
+> Un bus compartido solamente puede transportar un valor diferente a la vez, aunque varios componentes puedan recibir ese mismo valor simultáneamente.
+
+Para comparar las tres organizaciones vamos a utilizar la siguiente instrucción:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Suponiendo que:
+
+```text
+r1 = 10
+r2 = 20
+
+Resultado esperado:
+r3 = 10 + 20
+r3 = 30
+```
+
+---
+
+## 2. Trayecto de datos organizado en un bus
+
+Existe un único bus interno compartido por todos los componentes.
+
+El problema es que la ALU necesita dos operandos, pero el bus solamente puede transportar un valor a la vez.
+
+Por este motivo se necesitan dos registros buffer:
+
+- **A:** almacena el primer operando.
+- **B:** almacena el segundo operando.
+
+Estos registros permiten conservar los operandos hasta que ambos estén disponibles para la ALU.
+
+### Representación
+
+```mermaid
+flowchart TD
+    R[Registros de propósito general] <--> BUS[Bus único]
+    BUS --> A[Buffer A]
+    BUS --> B[Buffer B]
+    A --> ALU[ALU]
+    B --> ALU
+    ALU --> BUS
+```
+
+### Ciclos de reloj
+
+#### Ciclo 1 — Leer el primer operando
+
+Se transporta el contenido de `%r1` por el bus y se almacena en el buffer A.
+
+```text
+r1 ──► Bus ──► A
+
+A = 10
+```
+
+El primer operando queda almacenado temporalmente.
+
+#### Ciclo 2 — Leer el segundo operando
+
+Se transporta el contenido de `%r2` por el mismo bus y se almacena en el buffer B.
+
+```text
+r2 ──► Bus ──► B
+
+A = 10
+B = 20
+```
+
+Ahora la ALU dispone de ambos operandos.
+
+#### Ciclo 3 — Realizar la operación
+
+La ALU recibe los valores almacenados en A y B y realiza la suma.
+
+```text
+ A = 10       B = 20
+    │            │
+    └─────┬──────┘
+          ▼
+       ALU (+)
+          │
+          ▼
+          30
+```
+
+#### Ciclo 4 — Guardar el resultado
+
+El resultado de la ALU se transporta por el bus hasta el registro destino.
+
+```text
+ALU ──► Bus ──► r3
+
+r3 = 30
+```
+
+### Resumen
+
+| Ciclo | Operación |
+| --- | --- |
+| 1 | Leer r1 y guardar en A |
+| 2 | Leer r2 y guardar en B |
+| 3 | Realizar la operación en la ALU |
+| 4 | Guardar el resultado en r3 |
+
+**Total: 4 ciclos de reloj según el modelo didáctico.**
+
+### Ventajas
+
+- Menor complejidad del hardware.
+- Menor cantidad de conexiones.
+- Menor costo de implementación.
+
+### Desventajas
+
+- No permite transportar dos valores diferentes simultáneamente por el bus.
+- Necesita dos buffers de operandos.
+- Requiere más ciclos para ejecutar una operación.
+
+---
+
+## 3. Trayecto de datos organizado en dos buses
+
+En esta organización disponemos de dos buses internos independientes:
+
+- Bus 1.
+- Bus 2.
+
+Cada bus está conectado a una entrada diferente de la ALU.
+
+Esto permite transportar ambos operandos simultáneamente, por lo que ya no necesitamos los dos buffers de operandos de la organización anterior.
+
+Sin embargo, como ambos buses están ocupados transportando los operandos durante la operación, necesitamos un **buffer de resultados**.
+
+En la diapositiva, este buffer se denomina A.
+
+> [!NOTE]
+> El buffer A de esta organización almacena el resultado de la ALU, no un operando como ocurría en la organización de un bus.
+
+### Representación
+
+```mermaid
+flowchart TD
+    R[Registros de propósito general]
+    R --> B1[Bus 1]
+    R --> B2[Bus 2]
+    B1 --> ALU[ALU]
+    B2 --> ALU
+    ALU --> A[Buffer de resultados A]
+    A --> B1
+    B1 --> R
+```
+
+### Ciclos de reloj
+
+#### Ciclo 1 — Leer operandos y realizar la operación
+
+Se transportan los contenidos de `%r1` y `%r2` simultáneamente utilizando buses diferentes.
+
+La ALU realiza la suma y almacena el resultado en el buffer A.
+
+```text
+    r1 = 10         r2 = 20
+       │               │
+       ▼               ▼
+     Bus 1           Bus 2
+       │               │
+       └───────┬───────┘
+               ▼
+            ALU (+)
+               │
+               ▼
+          Buffer A
+              30
+```
+
+Al finalizar el ciclo:
+
+```text
+A = 30
+```
+
+#### Ciclo 2 — Guardar el resultado
+
+Se transporta el resultado almacenado en el buffer A hacia el registro destino utilizando uno de los buses.
+
+```text
+Buffer A ──► Bus ──► r3
+
+r3 = 30
+```
+
+### Resumen
+
+| Ciclo | Operación |
+| --- | --- |
+| 1 | Leer ambos operandos, realizar la operación y guardar el resultado en A |
+| 2 | Transportar el resultado desde A hasta r3 |
+
+**Total: 2 ciclos de reloj.**
+
+### Ventajas
+
+- Permite transportar dos operandos simultáneamente.
+- No necesita buffers de operandos.
+- Reduce la cantidad de ciclos de ejecución.
+
+### Desventajas
+
+- Necesita un buffer de resultados.
+- Requiere un ciclo adicional para guardar el resultado.
+- Mayor complejidad del hardware respecto de un solo bus.
+
+---
+
+## 4. Trayecto de datos organizado en tres buses
+
+En esta organización disponemos de tres buses independientes.
+
+La implementación de la diapositiva utiliza buses unidireccionales:
+
+- **Out-bus 1:** transporta el primer operando desde los registros hacia la ALU.
+- **Out-bus 2:** transporta el segundo operando desde los registros hacia la ALU.
+- **In-bus:** transporta el resultado desde la ALU hacia los registros.
+
+Los nombres In-bus y Out-bus se establecen desde el punto de vista de los registros.
+
+```text
+Out-bus = El dato sale del registro.
+In-bus  = El dato entra al registro.
+```
+
+Como disponemos de dos buses para los operandos y otro para el resultado, no necesitamos buffers intermedios para esta operación aritmética.
+
+### Representación
+
+```mermaid
+flowchart TD
+    R[Registros de propósito general]
+    R --> B1[Out-bus 1]
+    R --> B2[Out-bus 2]
+    B1 --> ALU[ALU]
+    B2 --> ALU
+    ALU --> B3[In-bus]
+    B3 --> R
+```
+
+### Ciclos de reloj
+
+#### Ciclo 1 — Leer, operar y guardar
+
+Los dos operandos se transportan simultáneamente hacia la ALU.
+
+La ALU realiza la operación y el resultado se transporta hacia el registro destino mediante el tercer bus.
+
+```text
+     r1 = 10          r2 = 20
+        │                │
+        ▼                ▼
+    Out-bus 1        Out-bus 2
+        │                │
+        └────────┬───────┘
+                 ▼
+              ALU (+)
+                 │
+                 ▼
+                30
+                 │
+                 ▼
+              In-bus
+                 │
+                 ▼
+              r3 = 30
+```
+
+Todas estas etapas ocurren dentro del mismo ciclo de reloj.
+
+El resultado se almacena en el registro destino al finalizar el ciclo.
+
+### Resumen
+
+| Ciclo | Operación |
+| --- | --- |
+| 1 | Leer ambos operandos, realizar la operación y guardar el resultado en r3 |
+
+**Total: 1 ciclo de reloj.**
+
+### Ventajas
+
+- Permite transportar ambos operandos simultáneamente.
+- Dispone de un bus independiente para el resultado.
+- No necesita buffers de operandos ni de resultados para esta operación.
+- Reduce la cantidad de ciclos necesarios.
+
+### Desventajas
+
+- Mayor complejidad del hardware.
+- Mayor cantidad de conexiones.
+- Requiere registros que permitan dos lecturas y una escritura dentro del mismo ciclo.
+
+---
+
+## 5. Comparación de ciclos de reloj
+
+Para la instrucción:
+
+```asm
+add %r1, %r2, %r3
+```
+
+| Ciclo | Un bus | Dos buses | Tres buses |
+| --- | --- | --- | --- |
+| 1 | Leer primer operando | Leer ambos operandos, operar y guardar en buffer | Leer, operar y guardar resultado |
+| 2 | Leer segundo operando | Guardar resultado | — |
+| 3 | Realizar operación | — | — |
+| 4 | Guardar resultado | — | — |
+| Total | 4 ciclos | 2 ciclos | 1 ciclo |
+
+### Representación temporal
+
+```text
+                 CICLOS DE RELOJ
+
+                1       2       3       4
+             ┌───────┬───────┬───────┬───────┐
+Un bus       │Leer A │Leer B │  ALU  │Guardar│
+             └───────┴───────┴───────┴───────┘
+
+             ┌───────┬───────┐
+Dos buses    │A+B+ALU│Guardar│
+             └───────┴───────┘
+
+             ┌───────┐
+Tres buses   │ Todo  │
+             └───────┘
+```
+
+### Comparación general
+
+| Característica | Un bus | Dos buses | Tres buses |
+| --- | --- | --- | --- |
+| Cantidad de buses | 1 | 2 | 3 |
+| Lectura de operandos | Secuencial | Simultánea | Simultánea |
+| Buffers de operandos | 2 | 0 | 0 |
+| Buffer de resultados | 0 | 1 | 0 |
+| Ciclos de ejecución del modelo | 4 | 2 | 1 |
+| Complejidad del hardware | Baja | Media | Alta |
+| Paralelismo | Bajo | Medio | Alto |
+
+---
+
+## 6. ¿Por qué no se utilizan siempre tres buses?
+
+Porque aumentar la cantidad de buses también aumenta la complejidad del hardware.
+
+Se necesitan:
+
+- Más conexiones internas.
+- Más circuitos de control.
+- Más puertos de lectura y escritura en los registros.
+- Mayor cantidad de recursos físicos.
+
+Existe un compromiso entre el costo del hardware y el rendimiento.
+
+```mermaid
+flowchart TD
+    A[Mayor cantidad de buses] --> B[Mayor paralelismo]
+    A --> C[Mayor complejidad del hardware]
+    B --> D[Menos ciclos de ejecución]
+    C --> E[Mayor costo de implementación]
+```
+
+Además, reducir la cantidad de ciclos no garantiza por sí solo una reducción proporcional del tiempo de ejecución, porque también importa cuánto dura cada ciclo de reloj.
+
+---
+
+## 7. Ciclos de reloj vs ciclo de instrucción
+
+No debemos confundir un ciclo de reloj con el ciclo completo de una instrucción.
+
+### Ciclo de reloj
+
+Es la unidad temporal utilizada para sincronizar las operaciones internas del procesador.
+
+Durante un ciclo de reloj pueden realizarse una o varias operaciones internas, dependiendo de la organización del hardware.
+
+### Ciclo de instrucción
+
+Es el proceso completo necesario para buscar, interpretar y ejecutar una instrucción.
+
+Sus etapas principales son:
+
+- **Fetch:** búsqueda de la instrucción.
+- **Decode:** decodificación de la instrucción.
+- **Execute:** ejecución de la instrucción.
+
+```mermaid
+flowchart LR
+    A[Fetch] --> B[Decode]
+    B --> C[Execute]
+```
+
+Los ciclos calculados anteriormente corresponden únicamente a la ejecución de una operación aritmética entre registros, suponiendo que la instrucción ya fue buscada y decodificada.
+
+No incluyen los ciclos necesarios para buscar la instrucción en memoria ni los posibles tiempos adicionales de acceso a memoria.
+
+> [!WARNING]
+> Los valores de 4, 2 y 1 ciclos corresponden al modelo didáctico utilizado para explicar las diapositivas.
+>
+> La primera diapositiva muestra cuatro etapas, pero no establece explícitamente que cada etapa requiera un ciclo independiente.
+>
+> Por ejemplo, en una implementación de un solo bus, la operación de la ALU y la escritura del resultado podrían realizarse dentro del mismo ciclo, reduciendo la ejecución a 3 ciclos.
+>
+> La cantidad exacta depende de la temporización y del diseño del procesador.
+
+---
+
+## 8. Resumen conceptual
+
+> [!SUMMARY] Idea fundamental
+> La cantidad de buses internos determina cuántos valores diferentes pueden transportarse simultáneamente dentro del procesador.
+>
+> - **Un bus:** necesita almacenar temporalmente los operandos porque deben transportarse de manera secuencial.
+> - **Dos buses:** permite transportar ambos operandos simultáneamente, pero necesita almacenar temporalmente el resultado.
+> - **Tres buses:** permite transportar ambos operandos y devolver el resultado mediante caminos independientes, dentro de un mismo ciclo.
+
+```text
+1 BUS
+Leer A → Leer B → Operar → Guardar
+4 ciclos en el modelo didáctico
+
+2 BUSES
+Leer A y B + Operar → Guardar
+2 ciclos
+
+3 BUSES
+Leer A y B + Operar + Guardar
+1 ciclo
+```
+
+Cuantos más buses independientes existan, mayor será el paralelismo de las transferencias de datos, a cambio de una mayor complejidad del hardware.
+
+
+![[Pasted image 20261207170812.png]]
+
+# ALU — Operaciones aritméticas y lógicas en ARC
+
+La **ALU (Arithmetic Logic Unit)**, o Unidad Aritmética Lógica, es el componente del procesador encargado de realizar operaciones sobre los datos.
+
+Sus funciones principales son:
+
+- Operaciones aritméticas, como la suma.
+- Operaciones lógicas, como AND, OR y NOR.
+- Desplazamientos de bits hacia la derecha o izquierda.
+- Actualización de los códigos de condición (flags).
+- Operaciones internas necesarias para ejecutar instrucciones.
+
+## Funcionamiento de la ALU
+
+La ALU recibe dos operandos mediante los buses A y B, realiza una operación y devuelve el resultado mediante el bus C.
+
+```text
+    Bus A          Bus B
+      │              │
+      ▼              ▼
+   ┌────────────────────┐
+   │                    │ ◄── Unidad de control
+   │        ALU         │     (F3, F2, F1, F0)
+   │                    │
+   └─────────┬──────────┘
+             │
+             ▼
+           Bus C
+          Resultado
+```
+
+La **unidad de control** es la encargada de indicarle a la ALU qué operación debe realizar.
+
+## Selección de operaciones
+
+La ALU de ARC recibe cuatro señales de control:
+
+```text
+F3 F2 F1 F0
+```
+
+Como son 4 bits, existen 16 combinaciones posibles.
+
+Cada combinación selecciona una operación diferente de la ALU.
+
+Por ejemplo:
+
+| F3 F2 F1 F0 | Operación |
+| --- | --- |
+| 0000 | ANDCC |
+| 0001 | ORCC |
+| 0010 | NORCC |
+| 0011 | ADDCC |
+| 0100 | SRL |
+| 0101 | AND |
+| 0110 | OR |
+| 0111 | NOR |
+| 1000 | ADD |
+
+Estas señales son generadas por la unidad de control a partir de la instrucción que se está ejecutando.
+
+> [!IMPORTANT]
+> Estos 4 bits son señales internas de control de la ALU. No son directamente el código de operación de la instrucción en lenguaje de máquina.
+
+## Operaciones internas de la ALU
+
+Además de las operaciones aritméticas y lógicas, la ALU implementa operaciones auxiliares que facilitan la ejecución de instrucciones.
+
+| Operación | Función |
+| --- | --- |
+| SRL | Desplazar bits hacia la derecha |
+| LSHIFT2 | Desplazar 2 bits hacia la izquierda |
+| LSHIFT10 | Desplazar 10 bits hacia la izquierda |
+| SIMM13 | Obtener los 13 bits inferiores |
+| SEXT13 | Extender el signo de un inmediato de 13 bits |
+| INC | Incrementar un valor en 1 |
+| INCPC | Incrementar un valor en 4 |
+| RSHIFT5 | Desplazar 5 bits hacia la derecha con extensión de signo |
+
+Algunas de estas operaciones se utilizan internamente para ejecutar instrucciones de ARC.
+
+Por ejemplo:
+
+- **LSHIFT2:** permite multiplicar por 4 el desplazamiento de una instrucción de salto.
+- **LSHIFT10:** permite desplazar los bits superiores en una instrucción `sethi`.
+- **SEXT13:** permite convertir un inmediato de 13 bits con signo en un valor de 32 bits.
+- **INCPC:** permite avanzar el PC a la siguiente instrucción.
+
+No todas estas operaciones internas son instrucciones que el programador puede escribir directamente en Assembly.
+
+## Actualización de los códigos de condición
+
+La ALU también puede actualizar las banderas almacenadas en el PSR (Processor Status Register).
+
+| Bandera | Nombre | Significado |
+| --- | --- | --- |
+| N | Negative | Resultado negativo |
+| Z | Zero | Resultado igual a cero |
+| V | Overflow | Desbordamiento con signo |
+| C | Carry | Acarreo |
+
+La unidad de control determina si las banderas deben actualizarse o no.
+
+Por ejemplo:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Realiza la suma sin actualizar las banderas.
+
+```asm
+addcc %r1, %r2, %r3
+```
+
+Realiza la suma y actualiza las banderas.
+
+## Resumen
+
+```mermaid
+flowchart TD
+    A[Bus A] --> ALU[ALU]
+    B[Bus B] --> ALU
+    UC[Unidad de control] -->|F3 F2 F1 F0| ALU
+    ALU --> C[Bus C - Resultado]
+    ALU -->|Si corresponde| PSR[Flags N Z V C]
+```
+
+> [!SUMMARY] Idea fundamental
+> La ALU recibe operandos, realiza la operación seleccionada por la unidad de control, devuelve el resultado y, si corresponde, actualiza las banderas.
+>
+> Las operaciones internas de la ALU permiten implementar las instrucciones del procesador.
