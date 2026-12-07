@@ -2418,3 +2418,539 @@ flowchart TD
 
 
 ![[Pasted image 20261207181914.png]]
+
+![[Pasted image 20261207182952.png]]
+
+![[Pasted image 20261207183056.png]]
+# Trayecto de datos para la microarquitectura ARC
+
+El **trayecto de datos (Datapath)** es el conjunto de componentes internos del procesador que permiten transportar, almacenar y procesar datos para ejecutar instrucciones.
+
+La microarquitectura ARC está compuesta principalmente por:
+
+- Buses.
+- ALU.
+- Registros.
+- Decodificadores.
+- Multiplexores.
+
+La **unidad de control** se encarga de coordinar el funcionamiento de todos estos componentes.
+
+---
+
+## 1. Organización en tres buses
+
+ARC utiliza un trayecto de datos organizado en tres buses internos de 32 bits.
+
+| Bus | Función |
+| --- | --- |
+| Bus A | Transporta el primer operando hacia la ALU |
+| Bus B | Transporta el segundo operando hacia la ALU |
+| Bus C | Transporta el resultado hacia los registros |
+
+```text
+        Banco de registros
+       ┌──────────────────┐
+       │ r0, r1, ... r31  │◄───────────┐
+       └────┬────────┬────┘            │
+            │        │                 │
+          Bus A    Bus B               │
+            │        │                 │
+            ▼        ▼                 │
+         ┌──────────────┐              │
+         │     ALU      │              │
+         └──────┬───────┘              │
+                │                      │
+                └──── Bus C ───────────┘
+```
+
+Esta organización permite leer dos operandos simultáneamente, realizar una operación en la ALU y almacenar el resultado mediante un bus independiente.
+
+Esto puede realizarse dentro de un mismo ciclo de reloj, siempre que la temporización del hardware lo permita.
+
+---
+
+## 2. Registros — Register File
+
+El Register File es el banco de registros internos del procesador.
+
+En la microarquitectura de ARC presentada en la diapositiva existen 38 registros.
+
+| Registros | Cantidad | Función |
+| --- | --- | --- |
+| `%r0` a `%r31` | 32 | Registros de propósito general |
+| `%pc` | 1 | Program Counter |
+| `%temp0` a `%temp3` | 4 | Registros temporales internos |
+| `%ir` | 1 | Instruction Register |
+| Total | 38 | |
+
+Los registros temporales son utilizados internamente por el procesador para almacenar valores intermedios durante la ejecución de instrucciones.
+
+> [!IMPORTANT]
+> Aunque en Assembly disponemos de 32 registros de propósito general, internamente la microarquitectura utiliza registros adicionales para ejecutar las instrucciones.
+
+---
+
+## 3. Decodificadores — Decoders
+
+Los decodificadores permiten seleccionar qué registros participan en una operación.
+
+ARC dispone de tres decodificadores:
+
+| Decodificador | Función |
+| --- | --- |
+| A Decoder | Selecciona el registro que coloca su contenido en el bus A |
+| B Decoder | Selecciona el registro que coloca su contenido en el bus B |
+| C Decoder | Selecciona el registro que recibe el contenido del bus C |
+
+Cada decodificador recibe 6 bits de selección provenientes de la unidad de control.
+
+Esto se debe a que existen 38 registros internos.
+
+```text
+2^5 = 32 combinaciones → Insuficiente
+2^6 = 64 combinaciones → Suficiente
+```
+
+### Ejemplo
+
+Para ejecutar:
+
+```asm
+add %r1, %r2, %r3
+```
+
+La unidad de control indica:
+
+```text
+A Decoder = 000001 → Selecciona r1
+B Decoder = 000010 → Selecciona r2
+C Decoder = 000011 → Selecciona r3
+```
+
+Los decodificadores habilitan los registros correspondientes.
+
+> [!NOTE]
+> Los decodificadores no realizan operaciones aritméticas. Solamente seleccionan qué registros deben leer o escribir datos.
+
+---
+
+## 4. ALU — Arithmetic Logic Unit
+
+La ALU recibe los operandos mediante los buses A y B.
+
+La unidad de control le indica qué operación debe realizar mediante cuatro señales:
+
+```text
+F3 F2 F1 F0
+```
+
+Como son 4 bits, permiten seleccionar entre 16 operaciones diferentes.
+
+Por ejemplo:
+
+| Señales de control | Operación |
+| --- | --- |
+| 0000 | ANDCC |
+| 0001 | ORCC |
+| 0010 | NORCC |
+| 0011 | ADDCC |
+| 0101 | AND |
+| 0110 | OR |
+| 0111 | NOR |
+| 1000 | ADD |
+
+La ALU genera:
+
+- Un resultado de 32 bits.
+- Los códigos de condición N, Z, V y C.
+- La señal SCC, que indica si deben actualizarse las banderas.
+
+El resultado de la ALU puede enviarse al bus C mediante el multiplexor.
+
+---
+
+## 5. Multiplexores — MUX
+
+Un multiplexor es un circuito que permite seleccionar una entrada entre varias entradas disponibles.
+
+En la microarquitectura ARC aparece un multiplexor asociado al bus C, denominado **C Bus MUX**.
+
+Este multiplexor recibe dos posibles valores:
+
+- El resultado de la ALU.
+- Un dato proveniente de la memoria principal.
+
+Cada entrada tiene 32 bits.
+
+```text
+Resultado ALU (32 bits)     Memoria (32 bits)
+          │                        │
+          ▼                        ▼
+       ┌──────────────────────────────┐
+       │         C Bus MUX            │◄── Señal de control
+       └──────────────┬───────────────┘
+                      │
+                      ▼
+                    Bus C
+                   32 bits
+```
+
+La unidad de control determina cuál de las dos entradas debe enviarse al bus C.
+
+### Ejemplo con ADD
+
+```asm
+add %r1, %r2, %r3
+```
+
+El multiplexor selecciona el resultado de la ALU.
+
+### Ejemplo con LD
+
+```asm
+ld [variable], %r1
+```
+
+El multiplexor selecciona el dato proveniente de memoria para cargarlo en el registro destino.
+
+> [!IMPORTANT]
+> El multiplexor no suma ni combina los valores de sus entradas. Selecciona uno de ellos y lo transmite a su salida.
+
+---
+
+## 6. Unidad de control — Control Unit
+
+La unidad de control es la encargada de coordinar el funcionamiento del trayecto de datos.
+
+Genera las señales necesarias para:
+
+- Seleccionar los registros fuente.
+- Seleccionar el registro destino.
+- Indicar qué operación debe realizar la ALU.
+- Seleccionar la entrada del multiplexor.
+- Controlar los accesos a memoria.
+
+La unidad de control no realiza directamente las operaciones sobre los datos, sino que indica a los demás componentes qué deben hacer.
+
+```mermaid
+flowchart TD
+    UC[Unidad de control] --> A[Decodificador A]
+    UC --> B[Decodificador B]
+    UC --> C[Decodificador C]
+    UC --> ALU[ALU]
+    UC --> MUX[Multiplexor]
+```
+
+---
+
+## 7. Ejemplo de ejecución de una instrucción
+
+Supongamos que queremos ejecutar:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Estado inicial:
+
+```text
+r1 = 10
+r2 = 20
+r3 = 0
+```
+
+### Paso 1 — Selección de registros
+
+La unidad de control configura los decodificadores.
+
+```text
+A Decoder → r1
+B Decoder → r2
+C Decoder → r3
+```
+
+### Paso 2 — Transporte de operandos
+
+Los registros colocan sus contenidos en los buses correspondientes.
+
+```text
+Bus A = 10
+Bus B = 20
+```
+
+### Paso 3 — Operación de la ALU
+
+La unidad de control selecciona la operación ADD.
+
+```text
+F3 F2 F1 F0 = 1000
+
+ALU = 10 + 20
+ALU = 30
+```
+
+### Paso 4 — Selección del multiplexor
+
+El multiplexor selecciona el resultado proveniente de la ALU.
+
+```text
+Bus C = 30
+```
+
+### Paso 5 — Escritura del resultado
+
+El decodificador C habilita la escritura en el registro `%r3`.
+
+```text
+r3 = 30
+```
+
+### Representación completa
+
+```mermaid
+flowchart TD
+    R1["r1 = 10"] --> A["Bus A = 10"]
+    R2["r2 = 20"] --> B["Bus B = 20"]
+    A --> ALU["ALU: 10 + 20"]
+    B --> ALU
+    ALU --> MUX["Multiplexor"]
+    MUX --> C["Bus C = 30"]
+    C --> R3["r3 = 30"]
+```
+
+Todas estas etapas pueden realizarse dentro de un mismo ciclo de reloj gracias a la organización en tres buses.
+
+Esto corresponde a la ejecución de la operación aritmética, sin contar la búsqueda y decodificación de la instrucción.
+
+---
+
+## 8. Comunicación con la memoria principal
+
+El trayecto de datos también está conectado con la memoria principal mediante buses externos.
+
+- **Address Bus:** transporta la dirección de memoria.
+- **Data Bus:** transporta los datos que se leen o escriben.
+- **Control Bus:** transporta las señales que coordinan las operaciones.
+
+### Lectura de memoria — LD
+
+```asm
+ld [variable], %r1
+```
+
+```text
+Dirección efectiva
+        │
+        ▼
+   Address Bus
+        │
+        ▼
+      Memoria
+        │
+        ▼
+     Data Bus
+        │
+        ▼
+    Multiplexor
+        │
+        ▼
+      Bus C
+        │
+        ▼
+        r1
+```
+
+### Escritura en memoria — ST
+
+```asm
+st %r1, [variable]
+```
+
+El procesador envía la dirección efectiva por el bus de direcciones y el contenido del registro por el bus de datos.
+
+> [!NOTE]
+> Los buses A, B y C son buses internos del procesador. No deben confundirse con los buses utilizados para comunicarse con la memoria principal.
+
+---
+
+## 9. Resumen general
+
+| Componente | Función |
+| --- | --- |
+| Registros | Almacenan datos temporalmente |
+| Bus A | Transporta el primer operando |
+| Bus B | Transporta el segundo operando |
+| Bus C | Transporta el dato hacia el registro destino |
+| Decodificadores | Seleccionan los registros |
+| ALU | Realiza operaciones aritméticas y lógicas |
+| Multiplexor | Selecciona el dato que ingresa al bus C |
+| Unidad de control | Coordina todos los componentes |
+
+> [!SUMMARY] Idea fundamental
+> La unidad de control selecciona los registros mediante los decodificadores, los operandos se transportan por los buses A y B, la ALU realiza la operación y el multiplexor selecciona el dato que se transportará por el bus C hacia el registro destino.
+>
+> Todos estos componentes trabajan en conjunto para ejecutar las instrucciones de ARC.
+
+
+![[Pasted image 20261207183138.png]]
+
+# Estructura interna de los registros en ARC
+
+Esta estructura permite almacenar datos dentro de un registro y controlar su lectura y escritura mediante los buses A, B y C.
+
+## 1. Flip-Flops
+
+Cada registro de 32 bits está compuesto por 32 Flip-Flops de tipo D.
+
+Cada Flip-Flop almacena un único bit y dispone de:
+
+- **D:** entrada del dato que se quiere almacenar.
+- **Q:** salida del dato almacenado.
+- **CLK:** señal de reloj que sincroniza la escritura.
+
+```text
+32 Flip-Flops = 32 bits = 1 registro
+```
+
+Los Flip-Flops de esta implementación funcionan por flanco descendente, es decir, almacenan el dato cuando la señal de reloj habilitada pasa de 1 a 0.
+
+## 2. Escritura en el registro
+
+Para escribir un dato en un registro intervienen:
+
+- **Bus C:** transporta el dato que se quiere almacenar.
+- **Write Select:** indica si el registro fue seleccionado por el decodificador C.
+- **CLK:** sincroniza la escritura.
+
+```text
+       Bus C
+         │
+         ▼
+   ┌─────────────┐
+   │  Registro   │ ◄── Write Select
+   │   32 bits   │ ◄── CLK
+   └─────────────┘
+```
+
+Si el registro está seleccionado, almacena el dato del bus C en el flanco descendente del reloj habilitado.
+
+Si no está seleccionado, conserva su contenido anterior.
+
+## 3. Lectura del registro
+
+El contenido del registro puede salir por los buses A y B.
+
+- **A bus enable:** habilita la salida hacia el bus A.
+- **B bus enable:** habilita la salida hacia el bus B.
+
+Estas señales provienen de los decodificadores A y B, respectivamente.
+
+Un mismo registro puede colocar su contenido en ambos buses simultáneamente.
+
+Por ejemplo:
+
+```asm
+add %r1, %r1, %r3
+```
+
+En este caso, el contenido de `%r1` se transporta tanto por el bus A como por el bus B.
+
+## 4. Buffers Tri-state
+
+Los triángulos que aparecen en la diapositiva representan buffers de tres estados.
+
+Permiten conectar o desconectar eléctricamente la salida de un registro de un bus.
+
+Poseen tres estados posibles:
+
+| Estado | Significado |
+| --- | --- |
+| 0 | Transmite un cero |
+| 1 | Transmite un uno |
+| Z | Alta impedancia (desconectado) |
+
+Cuando el buffer está habilitado:
+
+```text
+Flip-Flop ──► Buffer ──► Bus
+```
+
+Cuando está deshabilitado:
+
+```text
+Flip-Flop ──► Buffer ──X  Bus
+```
+
+El dato permanece almacenado en el Flip-Flop, pero no se transmite al bus.
+
+> [!IMPORTANT]
+> Los buffers Tri-state son necesarios porque todos los registros comparten los mismos buses. Evitan que diferentes registros coloquen valores simultáneamente sobre un mismo bus y produzcan un conflicto eléctrico.
+
+## 5. Organización general del registro
+
+```mermaid
+flowchart TD
+    C[Bus C] --> R[32 Flip-Flops D]
+    DC[Decodificador C] -->|Write Select| R
+    CLK[Reloj] --> R
+    R --> TA[Buffers Tri-state A]
+    R --> TB[Buffers Tri-state B]
+    DA[Decodificador A] -->|Enable| TA
+    DB[Decodificador B] -->|Enable| TB
+    TA --> A[Bus A]
+    TB --> B[Bus B]
+```
+
+## 6. Ejemplo de ejecución
+
+Supongamos que ejecutamos:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Con los siguientes valores:
+
+```text
+r1 = 10
+r2 = 20
+```
+
+La ejecución funciona de la siguiente manera:
+
+1. El decodificador A habilita los buffers de r1 hacia el bus A.
+2. El decodificador B habilita los buffers de r2 hacia el bus B.
+3. La ALU recibe ambos valores y realiza la suma.
+4. El resultado se coloca en el bus C mediante el multiplexor.
+5. El decodificador C habilita la escritura en r3.
+6. En el flanco descendente del reloj habilitado, los Flip-Flops de r3 almacenan el resultado.
+
+```text
+Bus A = 10
+Bus B = 20
+
+ALU = 10 + 20 = 30
+
+Bus C = 30
+r3 = 30
+```
+
+## 7. Resumen
+
+| Componente | Función |
+| --- | --- |
+| Flip-Flop D | Almacena un bit |
+| 32 Flip-Flops | Almacenan un dato de 32 bits |
+| Buffer Tri-state | Conecta o desconecta la salida de un registro |
+| Decodificador A | Selecciona el registro fuente del bus A |
+| Decodificador B | Selecciona el registro fuente del bus B |
+| Decodificador C | Selecciona el registro destino |
+| CLK | Sincroniza la escritura |
+| Bus A y B | Permiten leer el contenido del registro |
+| Bus C | Permite escribir un dato en el registro |
+
+> [!SUMMARY] Idea fundamental
+> Los Flip-Flops almacenan los datos, los buffers Tri-state controlan la salida hacia los buses A y B, y el reloj junto con el decodificador C controla la escritura desde el bus C.
+>
+> Esta estructura permite implementar físicamente los registros del trayecto de datos de tres buses de ARC.
