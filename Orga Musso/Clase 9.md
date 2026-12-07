@@ -1992,3 +1992,5 @@ flowchart TD
 ![[Pasted image 20261207174836.png]]
 
 ![[Pasted image 20261207174936.png]]
+
+![[Pasted image 20261207181211.png]]
