@@ -1089,3 +1089,289 @@ En ambos casos se realiza una suma, pero:
 ![[Pasted image 20261207153750.png]]
 
 ![[Pasted image 20261207162820.png]]
+
+![[Pasted image 20261207164340.png]]
+
+# RISC vs CISC
+
+## 1. Ahorro de instrucciones redundantes
+
+La filosofía RISC busca reducir la cantidad de instrucciones diferentes que debe implementar el procesador, eliminando aquellas cuyo comportamiento puede obtenerse mediante otras instrucciones.
+
+Por ejemplo, en CISC podemos tener una instrucción específica para decrementar un registro:
+
+```asm
+DEC R1
+```
+
+En ARC (RISC) podemos realizar la misma operación mediante:
+
+```asm
+add %r1, -1, %r1
+```
+
+Otros ejemplos:
+
+| Instrucción CISC | Equivalente en ARC |
+| --- | --- |
+| DEC | ADD con -1 |
+| NOT | ORN |
+| NEG | ORN + ADD |
+| TEST | ANDCC con destino `%r0` |
+| PUSH | ADD + ST |
+| POP | LD + ADD |
+| MOV | OR con `%r0` |
+
+De esta manera, RISC puede realizar operaciones complejas combinando instrucciones simples, sin necesidad de implementar una instrucción específica para cada operación.
+
+---
+
+## 2. Dispositivos mapeados en memoria o en un mapa independiente
+
+Existen dos formas de acceder a los dispositivos periféricos.
+
+### Dispositivos mapeados en memoria (Memory-Mapped I/O)
+
+Los dispositivos comparten el mismo espacio de direcciones que la memoria.
+
+```text
+Espacio de direcciones
+┌───────────────────┐
+│    Memoria RAM    │
+├───────────────────┤
+│      Teclado      │
+├───────────────────┤
+│      Pantalla     │
+├───────────────────┤
+│ Otros dispositivos│
+└───────────────────┘
+```
+
+Para acceder a los dispositivos se utilizan las mismas instrucciones que para acceder a memoria.
+
+```asm
+ld [direccion_dispositivo], %r1
+st %r1, [direccion_dispositivo]
+```
+
+Esto permite evitar instrucciones específicas de entrada y salida.
+
+### Dispositivos con mapa independiente (Isolated I/O)
+
+Los dispositivos tienen un espacio de direcciones separado del espacio de memoria.
+
+```text
+Mapa de memoria       Mapa de entrada/salida
+┌──────────────┐      ┌──────────────────┐
+│              │      │     Teclado      │
+│ Memoria RAM  │      ├──────────────────┤
+│              │      │     Pantalla     │
+│              │      ├──────────────────┤
+│              │      │ Otros dispositivos│
+└──────────────┘      └──────────────────┘
+```
+
+Para acceder a los dispositivos pueden utilizarse instrucciones específicas:
+
+- `IN` (Input): leer datos de un dispositivo.
+- `OUT` (Output): escribir datos en un dispositivo.
+
+El mapeo en memoria permite reutilizar las instrucciones LD y ST, siguiendo la filosofía de reducir instrucciones específicas.
+
+Sin embargo, ambos mecanismos pueden existir independientemente de que la arquitectura sea RISC o CISC.
+
+---
+
+## 3. Código de máquina de tamaño fijo o variable
+
+### RISC
+
+Las instrucciones generalmente tienen un tamaño fijo.
+
+Por ejemplo, en ARC todas las instrucciones ocupan 32 bits, es decir, 4 bytes.
+
+```text
+Dirección    Instrucción
+2048         ADD       4 bytes
+2052         LD        4 bytes
+2056         ST        4 bytes
+2060         BA        4 bytes
+```
+
+Esto facilita la búsqueda y decodificación de las instrucciones, ya que el procesador conoce de antemano su tamaño.
+
+### CISC
+
+Las instrucciones pueden tener tamaños diferentes dependiendo de la operación y de sus operandos.
+
+Ejemplo hipotético:
+
+```text
+Dirección    Instrucción
+2048         MOV       2 bytes
+2050         ADD       5 bytes
+2055         PUSH      3 bytes
+2058         DEC       1 byte
+```
+
+El procesador debe determinar cuánto ocupa cada instrucción para poder interpretarla y localizar la siguiente.
+
+Esto puede aumentar la complejidad de la decodificación, pero también permite aprovechar mejor el espacio ocupado por el código de máquina.
+
+---
+
+## 4. Ciclos de reloj para completar una instrucción
+
+### RISC
+
+Las instrucciones suelen ser simples y regulares, lo que facilita su ejecución y la implementación de técnicas como el pipeline.
+
+Por ejemplo, para realizar un PUSH en ARC:
+
+```asm
+add %r14, -4, %r14
+st %r1, %r14
+```
+
+Cada instrucción realiza una operación relativamente simple.
+
+### CISC
+
+Una sola instrucción puede realizar varias operaciones internas.
+
+Por ejemplo:
+
+```asm
+PUSH R1
+```
+
+Internamente, esta instrucción debe:
+
+1. Calcular la nueva dirección del tope de la pila.
+2. Actualizar el Stack Pointer.
+3. Guardar el dato en memoria.
+
+Aunque sea una sola instrucción, puede requerir varias operaciones internas y varios ciclos de reloj.
+
+> [!IMPORTANT]
+> No significa que todas las instrucciones RISC tarden un ciclo de reloj ni que todas las instrucciones CISC tarden varios ciclos. Esto depende de la implementación del procesador.
+
+---
+
+## 5. Accesos a memoria en lectura/escritura o como argumento de operaciones
+
+### RISC — Arquitectura Load/Store
+
+Solamente las instrucciones específicas de carga y almacenamiento acceden a memoria para leer o escribir datos.
+
+- `ld` (Load): lee desde memoria.
+- `st` (Store): escribe en memoria.
+
+Las instrucciones aritméticas y lógicas trabajan con registros e inmediatos.
+
+Por ejemplo, para sumar dos variables almacenadas en memoria:
+
+```asm
+ld [x], %r1
+ld [y], %r2
+add %r1, %r2, %r3
+st %r3, [resultado]
+```
+
+Primero debemos cargar los datos en registros, después realizar la operación y finalmente guardar el resultado.
+
+```mermaid
+flowchart LR
+    A[Memoria] -->|LD| B[Registros]
+    B --> C[ALU]
+    C --> D[Registro resultado]
+    D -->|ST| E[Memoria]
+```
+
+### CISC
+
+Las instrucciones aritméticas pueden utilizar directamente operandos almacenados en memoria.
+
+Por ejemplo, en x86:
+
+```asm
+ADD EAX, [variable]
+```
+
+Realiza:
+
+```text
+EAX = EAX + M[variable]
+```
+
+En una misma instrucción se realiza un acceso a memoria y una operación aritmética.
+
+En ARC necesitaríamos dos instrucciones:
+
+```asm
+ld [variable], %r2
+add %r1, %r2, %r1
+```
+
+> [!IMPORTANT]
+> La diferencia fundamental es que en RISC el acceso a memoria está separado de las operaciones aritméticas y lógicas, mientras que en CISC puede formar parte de ellas.
+
+---
+
+## 6. Cantidad de registros disponibles
+
+### RISC
+
+Generalmente dispone de una gran cantidad de registros de propósito general.
+
+Por ejemplo, ARC dispone de 32 registros de 32 bits:
+
+```text
+%r0, %r1, %r2, ..., %r31
+```
+
+Tener muchos registros permite:
+
+- Almacenar operandos temporalmente.
+- Guardar resultados intermedios.
+- Reducir la cantidad de accesos a memoria.
+- Realizar operaciones aritméticas sin acceder constantemente a memoria.
+
+Esto es especialmente importante porque las arquitecturas RISC utilizan el modelo Load/Store.
+
+### CISC
+
+Históricamente, las arquitecturas CISC tendían a disponer de menos registros visibles al programador.
+
+Como permiten utilizar operandos almacenados directamente en memoria, no siempre es necesario cargarlos previamente en registros.
+
+La cantidad de registros depende de cada arquitectura.
+
+---
+
+## Resumen comparativo
+
+| Característica | RISC | CISC |
+| --- | --- | --- |
+| Instrucciones redundantes | Busca reducirlas | Mayor variedad de instrucciones específicas |
+| Operaciones complejas | Combinación de instrucciones simples | Pueden realizarse con una instrucción |
+| Acceso a periféricos | Frecuentemente mapeado en memoria | Puede utilizar un mapa independiente |
+| Tamaño de instrucciones | Generalmente fijo | Frecuentemente variable |
+| Ciclos de reloj | Instrucciones generalmente simples | Pueden requerir varias operaciones internas |
+| Acceso a memoria | Mediante LOAD y STORE | Puede formar parte de operaciones aritméticas |
+| Cantidad de registros | Generalmente mayor | Históricamente menor |
+| Decodificación | Más regular | Potencialmente más compleja |
+| Ejemplos | ARC, ARM, RISC-V | x86 |
+
+> [!SUMMARY] Idea fundamental
+> RISC busca reducir la complejidad de las instrucciones individuales, mientras que CISC permite disponer de instrucciones más complejas y especializadas.
+>
+> RISC puede necesitar más instrucciones para realizar una operación, mientras que CISC puede necesitar menos instrucciones, pero más complejas.
+>
+> Estas diferencias son características generales de ambas filosofías, no reglas absolutas.
+
+
+
+![[Pasted image 20261207165001.png]]
+
+![[Pasted image 20261207165123.png]]
