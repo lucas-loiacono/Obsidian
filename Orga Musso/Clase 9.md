@@ -1987,3 +1987,8 @@ flowchart TD
 > La ALU recibe operandos, realiza la operación seleccionada por la unidad de control, devuelve el resultado y, si corresponde, actualiza las banderas.
 >
 > Las operaciones internas de la ALU permiten implementar las instrucciones del procesador.
+
+
+![[Pasted image 20261207174836.png]]
+
+![[Pasted image 20261207174936.png]]
