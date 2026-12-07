@@ -3395,3 +3395,8 @@ Ejecución de la operación
 ```
 
 En definitiva, el programador indica **qué debe hacer el procesador** mediante las instrucciones de Assembly, mientras que el microcódigo indica **cómo debe hacerlo internamente**.
+
+
+![[Pasted image 20261207184859.png]]
+
+![[Pasted image 20261207184913.png]]
