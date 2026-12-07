@@ -451,3 +451,7 @@ subrutina_A:
 > - Branch y CALL utilizan desplazamientos relativos.
 > - CALL sobrescribe r15.
 > - LD y ST calculan una dirección efectiva.
+
+
+![[Pasted image 20261207151616.png]]
+
