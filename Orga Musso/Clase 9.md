@@ -3400,3 +3400,7 @@ En definitiva, el programador indica **qué debe hacer el procesador** mediante 
 ![[Pasted image 20261207184859.png]]
 
 ![[Pasted image 20261207184913.png]]
+
+![[Pasted image 20261207185325.png]]
+
+![[Pasted image 20261207185342.png]]
