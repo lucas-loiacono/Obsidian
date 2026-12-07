@@ -1994,3 +1994,427 @@ flowchart TD
 ![[Pasted image 20261207174936.png]]
 
 ![[Pasted image 20261207181211.png]]
+
+# Implementación interna de la ALU
+
+La ALU debe ser capaz de realizar dos grandes grupos de operaciones:
+
+- Operaciones aritméticas y lógicas.
+- Desplazamientos de bits hacia la derecha o izquierda.
+
+Para implementar estas operaciones existen diferentes soluciones a nivel de hardware.
+
+---
+
+## 1. Operaciones aritméticas y lógicas
+
+Existen dos soluciones alternativas:
+
+- **Solución 1:** utilizar circuitos específicos, como sumadores, restadores y compuertas lógicas.
+- **Solución 2:** utilizar tablas de consulta, denominadas LUT.
+
+## 2. LUT — Look-Up Table
+
+Una **LUT (Look-Up Table)** es una tabla de consulta que contiene los resultados correspondientes a las posibles combinaciones de sus entradas.
+
+En lugar de utilizar un circuito específico para cada operación, podemos utilizar una tabla que determine el resultado según los valores recibidos.
+
+Por ejemplo, una LUT que realiza una operación AND:
+
+| Entrada A | Entrada B | Resultado |
+| --- | --- | --- |
+| 0 | 0 | 0 |
+| 0 | 1 | 0 |
+| 1 | 0 | 0 |
+| 1 | 1 | 1 |
+
+Cuando recibe las entradas, la LUT devuelve el resultado correspondiente.
+
+La idea es similar a una tabla de verdad implementada en hardware.
+
+---
+
+## 3. Implementación de la ALU mediante LUT
+
+La ALU de ARC puede implementarse utilizando 32 LUT de 1 bit.
+
+Cada LUT se encarga de procesar una posición de los operandos.
+
+```text
+Operando A: a31 a30 ... a2 a1 a0
+Operando B: b31 b30 ... b2 b1 b0
+             │   │      │  │  │
+             ▼   ▼      ▼  ▼  ▼
+            LUT LUT ... LUT LUT LUT
+             │   │      │  │  │
+             ▼   ▼      ▼  ▼  ▼
+Resultado:  z31 z30 ... z2 z1 z0
+```
+
+### Entradas de cada LUT
+
+Cada LUT de 1 bit recibe:
+
+- Un bit del operando A.
+- Un bit del operando B.
+- Cuatro bits de selección de operación: F3, F2, F1 y F0.
+- Un bit de acarreo de entrada (Carry In).
+
+### Salidas de cada LUT
+
+- Un bit del resultado.
+- Un bit de acarreo de salida (Carry Out).
+
+Los cuatro bits de selección permiten elegir qué operación debe realizar la LUT.
+
+Por ejemplo:
+
+| F3 F2 F1 F0 | Operación |
+| --- | --- |
+| 0000 | ANDCC |
+| 0001 | ORCC |
+| 0010 | NORCC |
+| 0011 | ADDCC |
+| 0101 | AND |
+| 0110 | OR |
+| 1000 | ADD |
+
+Todas las LUT reciben las mismas señales de selección, pero procesan diferentes bits de los operandos.
+
+---
+
+## 4. Carry In y Carry Out
+
+El acarreo permite conectar las diferentes LUT para realizar operaciones aritméticas de varios bits.
+
+- **Carry In:** acarreo que recibe una LUT.
+- **Carry Out:** acarreo que genera una LUT y transmite a la siguiente.
+
+Por ejemplo, al sumar dos bits:
+
+```text
+1 + 1 = 10 en binario
+
+Resultado = 0
+Carry Out = 1
+```
+
+El acarreo se transmite hacia la siguiente posición.
+
+```text
+              Carry         Carry         Carry
+LUT 0 ────────────► LUT 1 ──────► LUT 2 ──────► ...
+  │                   │             │
+  ▼                   ▼             ▼
+ z0                  z1            z2
+```
+
+De esta manera, utilizando 32 LUT de 1 bit conectadas entre sí, podemos realizar operaciones aritméticas y lógicas de 32 bits.
+
+---
+
+## 5. Entradas y salidas de la ALU completa
+
+### Entradas
+
+- Operando A: 32 bits.
+- Operando B: 32 bits.
+- Selector de operación: 4 bits.
+
+### Salidas
+
+- Resultado: 32 bits.
+- Códigos de condición: N, Z, V y C.
+- SCC (Set Condition Codes): 1 bit.
+
+El bit SCC indica si deben actualizarse los códigos de condición del PSR.
+
+Por ejemplo:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Realiza la suma sin actualizar las banderas.
+
+```asm
+addcc %r1, %r2, %r3
+```
+
+Realiza la suma y actualiza las banderas.
+
+---
+
+# Desplazamientos de bits
+
+## 6. Implementación de desplazamientos
+
+Para realizar desplazamientos existen dos soluciones alternativas:
+
+- **Solución 1:** registros de desplazamiento (Shift Registers).
+- **Solución 2:** desplazador rápido (Barrel Shifter).
+
+## 7. Registros de desplazamiento — Shift Registers
+
+Un registro de desplazamiento permite mover los bits hacia la izquierda o hacia la derecha.
+
+En una implementación sencilla, se desplaza una posición por cada ciclo de reloj.
+
+Por ejemplo, para desplazar 3 posiciones hacia la izquierda:
+
+```text
+Valor inicial: 00000101
+
+Ciclo 1:       00001010
+Ciclo 2:       00010100
+Ciclo 3:       00101000
+```
+
+Se necesitan 3 ciclos para desplazar 3 posiciones.
+
+La desventaja es que, cuanto mayor sea la cantidad de posiciones que queremos desplazar, más ciclos de reloj necesitaremos.
+
+---
+
+## 8. Barrel Shifter — Desplazador rápido
+
+Un **Barrel Shifter** es un circuito combinacional que permite desplazar una cantidad variable de bits dentro de un solo ciclo de reloj.
+
+En una ALU de 32 bits permite desplazar entre 0 y 31 posiciones.
+
+A diferencia del registro de desplazamiento, no necesita realizar un desplazamiento por cada ciclo.
+
+### Comparación
+
+Queremos desplazar un valor 5 posiciones hacia la izquierda.
+
+```text
+Registro de desplazamiento:
+
+Ciclo 1 → Desplaza 1 posición
+Ciclo 2 → Desplaza 1 posición
+Ciclo 3 → Desplaza 1 posición
+Ciclo 4 → Desplaza 1 posición
+Ciclo 5 → Desplaza 1 posición
+
+Total: 5 ciclos
+```
+
+```text
+Barrel Shifter:
+
+Ciclo 1 → Desplaza 5 posiciones
+
+Total: 1 ciclo
+```
+
+---
+
+## 9. Entradas y salidas del Barrel Shifter
+
+### Entradas
+
+- Operando: 32 bits.
+- Cantidad de posiciones a desplazar: 5 bits.
+- Dirección del desplazamiento: 1 bit.
+
+Se utilizan 5 bits para indicar la cantidad de posiciones porque:
+
+```text
+2^5 = 32 combinaciones
+
+Rango: 0 a 31 posiciones
+```
+
+### Salida
+
+- Resultado del desplazamiento: 32 bits.
+
+---
+
+## 10. Funcionamiento interno del Barrel Shifter
+
+El Barrel Shifter está organizado en niveles de multiplexores.
+
+Cada nivel permite realizar un desplazamiento de una cantidad diferente de posiciones, siguiendo potencias de 2.
+
+Para un operando de 32 bits se utilizan cinco niveles:
+
+| Nivel | Desplazamiento |
+| --- | --- |
+| 1 | 1 posición |
+| 2 | 2 posiciones |
+| 3 | 4 posiciones |
+| 4 | 8 posiciones |
+| 5 | 16 posiciones |
+
+Cada bit de control determina si se aplica o no el desplazamiento de su nivel.
+
+### Ejemplo: desplazar 13 posiciones
+
+El número 13 en binario es:
+
+```text
+13 = 01101
+
+16   8   4   2   1
+ 0   1   1   0   1
+```
+
+Por lo tanto, se activan los niveles correspondientes a:
+
+```text
+1 + 4 + 8 = 13 posiciones
+```
+
+El dato atraviesa los diferentes niveles del circuito:
+
+```text
+Operando
+    │
+    ▼
+Nivel 1  → Desplaza 1 posición
+    │
+    ▼
+Nivel 2  → No desplaza
+    │
+    ▼
+Nivel 3  → Desplaza 4 posiciones
+    │
+    ▼
+Nivel 4  → Desplaza 8 posiciones
+    │
+    ▼
+Nivel 5  → No desplaza
+    │
+    ▼
+Resultado: desplazado 13 posiciones
+```
+
+> [!IMPORTANT]
+> Los niveles son etapas de un circuito combinacional, no ciclos de reloj independientes.
+>
+> El dato atraviesa todos los niveles dentro del mismo ciclo de reloj, siempre que el período del reloj permita completar la propagación.
+
+En la diapositiva se muestra un ejemplo de un Barrel Shifter de 8 bits, por lo que solamente aparecen tres niveles: 1, 2 y 4 posiciones.
+
+---
+
+## 11. Tipos de desplazamiento
+
+### Desplazamiento lógico — Logical Shift
+
+Desplaza los bits y completa las posiciones vacías con ceros.
+
+Ejemplo hacia la derecha:
+
+```text
+Original:       10110010
+Desplazamiento: 01011001
+```
+
+### Desplazamiento aritmético — Arithmetic Shift
+
+En un desplazamiento aritmético hacia la derecha se conserva el bit de signo, copiándolo en las posiciones vacías.
+
+```text
+Original:       10110010
+Desplazamiento: 11011001
+```
+
+Se utiliza para operar con números representados en complemento a 2.
+
+### Desplazamiento circular — Rotate
+
+Los bits que salen por un extremo vuelven a ingresar por el extremo contrario.
+
+Ejemplo de rotación hacia la derecha:
+
+```text
+Original:  10110011
+Rotación:  11011001
+```
+
+En este caso no se pierde ningún bit.
+
+Estas son funciones generales que puede implementar un Barrel Shifter. No significa que todas estén disponibles como instrucciones independientes en ARC.
+
+---
+
+## 12. Relación con las instrucciones de ARC
+
+El Barrel Shifter permite implementar operaciones internas que vimos anteriormente.
+
+| Operación | Función |
+| --- | --- |
+| SRL | Desplazamiento lógico hacia la derecha |
+| LSHIFT2 | Desplazamiento de 2 posiciones hacia la izquierda |
+| LSHIFT10 | Desplazamiento de 10 posiciones hacia la izquierda |
+| RSHIFT5 | Desplazamiento de 5 posiciones hacia la derecha con extensión de signo |
+
+Por ejemplo:
+
+### SETHI
+
+Necesita desplazar un valor 10 posiciones hacia la izquierda para ubicarlo en los 22 bits superiores del registro.
+
+```asm
+sethi %hi(valor), %r1
+```
+
+Utiliza internamente una operación equivalente a LSHIFT10.
+
+### Saltos
+
+Para calcular el desplazamiento en bytes de una instrucción de salto, debemos multiplicar el desplazamiento por 4.
+
+```text
+PC nuevo = PC actual + (desplazamiento × 4)
+```
+
+Multiplicar por 4 equivale a desplazar 2 posiciones hacia la izquierda.
+
+Para ello puede utilizarse LSHIFT2.
+
+---
+
+## 13. Comparación entre las implementaciones
+
+| Característica | Registro de desplazamiento | Barrel Shifter |
+| --- | --- | --- |
+| Desplazamiento | Secuencial | Combinacional |
+| Posiciones por ciclo | 1 en el modelo sencillo | Hasta 31 |
+| Ciclos para desplazar 10 posiciones | 10 | 1 |
+| Complejidad del hardware | Menor | Mayor |
+| Velocidad de desplazamiento | Menor | Mayor |
+
+---
+
+## 14. Organización general de la ALU
+
+```mermaid
+flowchart TD
+    A[Operando A - 32 bits] --> LUT[32 LUT de 1 bit]
+    B[Operando B - 32 bits] --> LUT
+    UC[Unidad de control] --> LUT
+    UC --> CONTROL[Control del Barrel Shifter]
+    CONTROL --> BS[Barrel Shifter]
+    LUT --> BS
+    BS --> R[Resultado de 32 bits]
+    LUT --> FLAGS[Generación de banderas]
+    BS --> FLAGS
+    FLAGS --> PSR[PSR si corresponde]
+```
+
+> [!SUMMARY] Idea fundamental
+> La ALU puede implementarse utilizando dos componentes principales:
+>
+> - **LUT:** realiza las operaciones aritméticas y lógicas mediante tablas de consulta.
+> - **Barrel Shifter:** realiza desplazamientos de múltiples posiciones dentro de un solo ciclo de reloj.
+>
+> Las LUT permiten construir una ALU de 32 bits a partir de unidades de 1 bit, mientras que el Barrel Shifter permite realizar desplazamientos rápidos mediante niveles de multiplexores.
+
+
+
+
+![[Pasted image 20261207181914.png]]
