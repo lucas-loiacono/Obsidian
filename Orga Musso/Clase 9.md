@@ -455,3 +455,635 @@ subrutina_A:
 
 ![[Pasted image 20261207151616.png]]
 
+
+# Modos de direccionamiento
+
+Los **modos de direccionamiento** indican cómo obtiene el procesador el operando que necesita para ejecutar una instrucción.
+
+El operando puede estar:
+
+- Directamente escrito en la instrucción.
+- Almacenado en memoria.
+- Almacenado en un registro.
+- En una dirección de memoria calculada a partir de registros y constantes.
+
+## Notación
+
+- `K`: constante numérica.
+- `M[K]`: contenido de la memoria en la dirección K.
+- `Rn`: contenido de un registro.
+- `Rm`: contenido de otro registro.
+- `X`: desplazamiento constante.
+
+## Estado inicial para los ejemplos
+
+### Memoria
+
+| Dirección | Contenido |
+| --- | --- |
+| 100 | 200 |
+| 104 | 50 |
+| 108 | 75 |
+| 200 | 300 |
+| 204 | 80 |
+| 208 | 90 |
+
+### Registros
+
+| Registro | Contenido |
+| --- | --- |
+| %r1 | 100 |
+| %r2 | 4 |
+| %r3 | 200 |
+
+---
+
+## 1. Immediate — Inmediato
+
+- **Sintaxis:** `#K`
+- **Significado:** `K`
+
+El valor está directamente escrito en la instrucción.
+
+No se accede a memoria para obtener el operando.
+
+### Ejemplo en ARC
+
+```asm
+or %r0, 100, %r7
+```
+
+### Ejecución
+
+```text
+r7 = 0 OR 100
+r7 = 100
+```
+
+### Representación
+
+```text
+Valor inmediato          Registro
+     100         ──────►   %r7
+                            100
+```
+
+El procesador utiliza directamente el número 100.
+
+Es el caso que vimos en las instrucciones aritméticas y lógicas cuando el bit `i = 1`.
+
+El inmediato del formato 3 ocupa 13 bits con signo, por lo que su rango es de -4096 a 4095.
+
+---
+
+## 2. Direct — Directo
+
+- **Sintaxis:** `K`
+- **Significado:** `M[K]`
+
+Se indica directamente la dirección de memoria donde está almacenado el valor que queremos obtener.
+
+### Ejemplo en ARC
+
+```asm
+ld [100], %r7
+```
+
+### Ejecución
+
+```text
+r7 = M[100]
+r7 = 200
+```
+
+### Representación
+
+```text
+Dirección        Memoria         Registro
+   100    ─────► M[100]  ──────►   %r7
+                   200              200
+```
+
+Se realiza un acceso a memoria para obtener el operando.
+
+> [!IMPORTANT]
+> El número 100 no es el valor que se carga en el registro, sino la dirección de memoria donde se encuentra ese valor.
+
+---
+
+## 3. Indirect — Indirecto
+
+- **Sintaxis:** `(K)`
+- **Significado:** `M[M[K]]`
+
+La dirección indicada contiene otra dirección de memoria.
+
+Se necesitan dos accesos a memoria para obtener el operando.
+
+### Ejecución
+
+```text
+M[M[100]]
+M[200]
+300
+```
+
+### Representación
+
+```text
+Dirección 100
+      │
+      ▼
+┌─────────────┐
+│ M[100]      │
+│     200     │
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│ M[200]      │
+│     300     │
+└──────┬──────┘
+       │
+       ▼
+    r7 = 300
+```
+
+### Ejemplo en ARC
+
+ARC no realiza este doble acceso mediante una única instrucción `ld`, pero podemos conseguirlo utilizando dos instrucciones.
+
+```asm
+ld [100], %r7
+ld %r7, %r7
+```
+
+Primera instrucción:
+
+```text
+r7 = M[100]
+r7 = 200
+```
+
+Segunda instrucción:
+
+```text
+r7 = M[200]
+r7 = 300
+```
+
+Es similar a trabajar con punteros en C.
+
+---
+
+## 4. Register Indirect — Indirecto por registro
+
+- **Sintaxis:** `(Rn)`
+- **Significado:** `M[Rn]`
+
+El registro contiene la dirección de memoria a la que queremos acceder.
+
+### Ejemplo en ARC
+
+```asm
+ld %r1, %r7
+```
+
+Suponiendo que:
+
+```text
+r1 = 100
+```
+
+### Ejecución
+
+```text
+r7 = M[r1]
+r7 = M[100]
+r7 = 200
+```
+
+### Representación
+
+```text
+Registro r1       Memoria        Registro r7
+┌─────────┐     ┌─────────┐     ┌─────────┐
+│   100   │ ──► │ M[100]  │ ──► │   200   │
+└─────────┘     │   200   │     └─────────┘
+                └─────────┘
+```
+
+La diferencia con el direccionamiento directo es que la dirección de memoria no está escrita directamente en la instrucción, sino almacenada en un registro.
+
+### Ejemplo con la pila
+
+```asm
+ld %r14, %r8
+```
+
+El registro `%r14` contiene la dirección del tope de la pila.
+
+Se accede a esa dirección y se carga su contenido en `%r8`.
+
+---
+
+## 5. Register Indexed — Indexado por registros
+
+- **Sintaxis:** `(Rm + Rn)`
+- **Significado:** `M[Rm + Rn]`
+
+Se suman los contenidos de dos registros para obtener la dirección efectiva de memoria.
+
+### Ejemplo en ARC
+
+```asm
+ld %r1, %r2, %r7
+```
+
+Suponiendo que:
+
+```text
+r1 = 100
+r2 = 4
+```
+
+### Ejecución
+
+```text
+Dirección efectiva = r1 + r2
+Dirección efectiva = 100 + 4
+Dirección efectiva = 104
+
+r7 = M[104]
+r7 = 50
+```
+
+### Representación
+
+```text
+   %r1           %r2
+    100           4
+     │            │
+     └─────┬──────┘
+           ▼
+         SUMA
+          104
+           │
+           ▼
+        M[104]
+           50
+           │
+           ▼
+        r7 = 50
+```
+
+Es útil para recorrer arreglos.
+
+Un registro puede contener la dirección base del arreglo y el otro el desplazamiento en bytes.
+
+En el formato 3 de ARC corresponde al caso `i = 0`.
+
+---
+
+## 6. Register Based — Basado en registro
+
+- **Sintaxis:** `(Rm + X)`
+- **Significado:** `M[Rm + X]`
+
+Se suma el contenido de un registro con una constante para obtener la dirección efectiva de memoria.
+
+A diferencia del direccionamiento indexado por registros, el segundo operando es un inmediato.
+
+### Ejemplo en ARC
+
+```asm
+ld %r1, [8], %r7
+```
+
+Suponiendo que:
+
+```text
+r1 = 100
+```
+
+### Ejecución
+
+```text
+Dirección efectiva = r1 + 8
+Dirección efectiva = 100 + 8
+Dirección efectiva = 108
+
+r7 = M[108]
+r7 = 75
+```
+
+### Representación
+
+```text
+   %r1         Constante
+    100            8
+     │             │
+     └──────┬──────┘
+            ▼
+          SUMA
+           108
+            │
+            ▼
+         M[108]
+            75
+            │
+            ▼
+         r7 = 75
+```
+
+En el formato 3 de ARC corresponde al caso `i = 1`.
+
+### Ejemplo de la Actividad 1 del TP
+
+```asm
+ld %r1, [array], %r2
+```
+
+Donde:
+
+- `array`: dirección base del arreglo.
+- `%r1`: desplazamiento en bytes.
+- `%r2`: registro donde se guarda el elemento obtenido.
+
+Por ejemplo:
+
+```text
+array = 2052
+r1 = 16
+
+Dirección efectiva = 2052 + 16
+Dirección efectiva = 2068
+
+r2 = M[2068]
+r2 = 21
+```
+
+La etiqueta `array` representa una dirección de memoria, no el contenido almacenado en esa dirección.
+
+---
+
+## 7. Register Based Indexed — Basado e indexado por registros
+
+- **Sintaxis:** `(Rm + Rn + X)`
+- **Significado:** `M[Rm + Rn + X]`
+
+Se suman los contenidos de dos registros y una constante para obtener la dirección efectiva de memoria.
+
+### Ejemplo
+
+```text
+r1 = 100
+r2 = 4
+X = 4
+```
+
+### Ejecución
+
+```text
+Dirección efectiva = r1 + r2 + X
+Dirección efectiva = 100 + 4 + 4
+Dirección efectiva = 108
+
+r7 = M[108]
+r7 = 75
+```
+
+### Representación
+
+```text
+   %r1        %r2       Constante
+    100        4            4
+     │         │            │
+     └─────────┼────────────┘
+               ▼
+             SUMA
+              108
+               │
+               ▼
+            M[108]
+               75
+               │
+               ▼
+            r7 = 75
+```
+
+### Implementación en ARC
+
+En ARC no podemos utilizar dos registros fuente y un inmediato simultáneamente en una sola instrucción `ld`.
+
+Esto se debe a que el formato 3 permite elegir entre un segundo registro fuente o un inmediato, pero no ambos.
+
+Por lo tanto, necesitamos dos instrucciones:
+
+```asm
+add %r1, %r2, %r8
+ld %r8, [4], %r7
+```
+
+Primera instrucción:
+
+```text
+r8 = 100 + 4
+r8 = 104
+```
+
+Segunda instrucción:
+
+```text
+r7 = M[104 + 4]
+r7 = M[108]
+r7 = 75
+```
+
+---
+
+## Resumen de los modos de direccionamiento
+
+| Modo | Sintaxis | Significado |
+| --- | --- | --- |
+| Immediate | `#K` | `K` |
+| Direct | `K` | `M[K]` |
+| Indirect | `(K)` | `M[M[K]]` |
+| Register Indirect | `(Rn)` | `M[Rn]` |
+| Register Indexed | `(Rm + Rn)` | `M[Rm + Rn]` |
+| Register Based | `(Rm + X)` | `M[Rm + X]` |
+| Register Based Indexed | `(Rm + Rn + X)` | `M[Rm + Rn + X]` |
+
+La sintaxis de esta tabla es la notación general de los modos de direccionamiento utilizada en la diapositiva, no necesariamente la sintaxis específica del ensamblador ARC.
+
+### Comparación de los ejemplos
+
+| Modo | Operación | Resultado |
+| --- | --- | --- |
+| Inmediato | `100` | 100 |
+| Directo | `M[100]` | 200 |
+| Indirecto | `M[M[100]]` | 300 |
+| Indirecto por registro | `M[r1]` | 200 |
+| Indexado | `M[r1 + r2]` | 50 |
+| Basado | `M[r1 + 8]` | 75 |
+| Basado e indexado | `M[r1 + r2 + 4]` | 75 |
+
+---
+
+## Relación con el formato 3 de ARC
+
+Las instrucciones aritméticas, lógicas y de acceso a memoria utilizan el formato 3.
+
+Este formato tiene dos variantes dependiendo del bit `i`.
+
+### Caso 1: i = 0
+
+El segundo operando es un registro.
+
+```text
+┌────┬─────┬──────┬─────┬───┬──────────┬─────┐
+│ op │ rd  │ op3  │ rs1 │ i │ Sin uso  │ rs2 │
+├────┼─────┼──────┼─────┼───┼──────────┼─────┤
+│ 2  │  5  │  6   │  5  │ 1 │    8     │  5  │
+└────┴─────┴──────┴─────┴───┴──────────┴─────┘
+                          0
+```
+
+Para instrucciones de acceso a memoria:
+
+```text
+Dirección efectiva = rs1 + rs2
+```
+
+Ejemplo:
+
+```asm
+ld %r1, %r2, %r7
+```
+
+Para instrucciones aritméticas:
+
+```asm
+add %r1, %r2, %r7
+```
+
+```text
+r7 = r1 + r2
+```
+
+No se accede a memoria para obtener los operandos de `add`.
+
+### Caso 2: i = 1
+
+El segundo operando es un inmediato de 13 bits con signo.
+
+```text
+┌────┬─────┬──────┬─────┬───┬───────────────┐
+│ op │ rd  │ op3  │ rs1 │ i │    simm13     │
+├────┼─────┼──────┼─────┼───┼───────────────┤
+│ 2  │  5  │  6   │  5  │ 1 │      13       │
+└────┴─────┴──────┴─────┴───┴───────────────┘
+                          1
+```
+
+Para instrucciones de acceso a memoria:
+
+```text
+Dirección efectiva = rs1 + simm13
+```
+
+Ejemplo:
+
+```asm
+ld %r1, [8], %r7
+```
+
+Para instrucciones aritméticas:
+
+```asm
+add %r1, 8, %r7
+```
+
+```text
+r7 = r1 + 8
+```
+
+### Rango del inmediato
+
+Como el inmediato tiene 13 bits con signo:
+
+```text
+Mínimo = -4096
+Máximo =  4095
+```
+
+Si necesitamos representar un valor de 32 bits que no entra en ese rango, podemos utilizar `sethi` y `or` para cargarlo en un registro.
+
+---
+
+## Diagrama general
+
+```mermaid
+flowchart TD
+    A[Modos de direccionamiento] --> B[Inmediato]
+    A --> C[Acceso a memoria]
+
+    B --> D[Utilizar directamente K]
+
+    C --> E[Directo]
+    C --> F[Indirecto]
+    C --> G[Indirecto por registro]
+    C --> H[Indexado por registros]
+    C --> I[Basado en registro]
+    C --> J[Basado e indexado]
+
+    E --> E1["M[K]"]
+    F --> F1["M[M[K]]"]
+    G --> G1["M[Rn]"]
+    H --> H1["M[Rm + Rn]"]
+    I --> I1["M[Rm + X]"]
+    J --> J1["M[Rm + Rn + X]"]
+```
+
+---
+
+## Conceptos importantes
+
+> [!IMPORTANT]
+> Una dirección de memoria no es lo mismo que el contenido almacenado en esa dirección.
+
+```text
+100    = Dirección o valor numérico
+M[100] = Contenido de la memoria en la dirección 100
+```
+
+> [!NOTE]
+> En las instrucciones aritméticas y lógicas, los operandos se utilizan directamente para realizar una operación. En las instrucciones `ld` y `st`, los operandos fuente de la dirección se utilizan para calcular la dirección efectiva de memoria.
+
+### Diferencia fundamental
+
+```asm
+add %r1, 8, %r7
+```
+
+```text
+r7 = r1 + 8
+```
+
+```asm
+ld %r1, [8], %r7
+```
+
+```text
+r7 = M[r1 + 8]
+```
+
+En ambos casos se realiza una suma, pero:
+
+- En `add`, la suma es el resultado de la operación.
+- En `ld`, la suma determina la dirección de memoria a la que se accede.
+
+
+
+
+![[Pasted image 20261207152920.png]]
