@@ -1375,3 +1375,11 @@ La cantidad de registros depende de cada arquitectura.
 ![[Pasted image 20261207165001.png]]
 
 ![[Pasted image 20261207165123.png]]
+
+![[Pasted image 20261207165407.png]]
+
+![[Pasted image 20261207165425.png]]
+
+![[Pasted image 20261207165528.png]]
+
+![[Pasted image 20261207165625.png]]
