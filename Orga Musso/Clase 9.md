@@ -2954,3 +2954,444 @@ r3 = 30
 > Los Flip-Flops almacenan los datos, los buffers Tri-state controlan la salida hacia los buses A y B, y el reloj junto con el decodificador C controla la escritura desde el bus C.
 >
 > Esta estructura permite implementar físicamente los registros del trayecto de datos de tres buses de ARC.
+
+
+![[Pasted image 20261207183355.png]]
+
+# Registros que no responden a la estructura general de ARC
+
+Anteriormente vimos que los registros de ARC están formados por 32 Flip-Flops, reciben datos desde el bus C y pueden transmitir su contenido mediante los buses A y B.
+
+Sin embargo, existen tres registros que presentan una estructura interna diferente debido a sus funciones particulares:
+
+- Registro `%r0`.
+- Contador de programa (PC).
+- Registro de instrucciones (IR).
+
+---
+
+## 1. Registro %r0
+
+El registro `%r0` tiene la particularidad de que su contenido siempre es cero.
+
+Por este motivo:
+
+- No necesita Flip-Flops, porque no necesita almacenar datos.
+- No tiene entrada de datos desde el bus C.
+- No tiene entrada desde el decodificador C, porque no permite escritura.
+- Puede transmitir el valor cero mediante los buses A y B.
+
+Sus bits están cableados directamente a cero.
+
+```text
+r0 = 00000000 00000000 00000000 00000000
+```
+
+Por ejemplo:
+
+```asm
+add %r1, %r2, %r0
+```
+
+La ALU realiza la suma, pero el resultado no se almacena en ningún registro, porque `%r0` no permite escritura.
+
+Esto resulta útil cuando solamente queremos actualizar las banderas:
+
+```asm
+andcc %r1, %r1, %r0
+```
+
+Se realiza la operación AND y se actualizan las banderas, pero se descarta el resultado.
+
+---
+
+## 2. Contador de programa — PC
+
+El PC (Program Counter) contiene la dirección de la instrucción que debe buscarse para ejecutar.
+
+En ARC, cada instrucción ocupa 32 bits, es decir, 4 bytes, y debe estar alineada a una dirección múltiplo de 4.
+
+Por ejemplo:
+
+| Dirección decimal | Dirección binaria |
+| --- | --- |
+| 2048 | 100000000000 |
+| 2052 | 100000000100 |
+| 2056 | 100000001000 |
+| 2060 | 100000001100 |
+
+Podemos observar que los dos bits menos significativos siempre son cero.
+
+```text
+PC de 32 bits:
+
+┌──────────────────────────────┬─────┐
+│     30 bits variables        │ 0 0 │
+└──────────────────────────────┴─────┘
+                                 LSB
+```
+
+LSB significa Least Significant Bit (bit menos significativo).
+
+Como el PC solamente almacena direcciones múltiplos de 4, no necesita Flip-Flops para almacenar sus dos bits inferiores.
+
+Estos bits pueden estar cableados directamente a cero.
+
+De esta manera, solamente necesita almacenar los 30 bits restantes.
+
+> [!IMPORTANT]
+> El PC sigue representando una dirección de 32 bits, pero solamente necesita 30 Flip-Flops para almacenarla en esta implementación.
+
+---
+
+## 3. Registro de instrucciones — IR
+
+El IR (Instruction Register) almacena el código de máquina de la instrucción que se está ejecutando.
+
+A diferencia de un registro común, dispone de salidas específicas conectadas a los diferentes campos de la instrucción.
+
+Esto permite que la unidad de control interprete directamente las distintas partes del código de máquina.
+
+Por ejemplo, para una instrucción aritmética con dos registros fuente:
+
+```text
+31  30 29   25 24    19 18   14 13 12     5 4     0
+┌─────┬───────┬────────┬───────┬──┬────────┬───────┐
+│ op  │  rd   │  op3   │  rs1  │ i│Reserv. │  rs2  │
+└─────┴───────┴────────┴───────┴──┴────────┴───────┘
+ 2 bits 5 bits  6 bits   5 bits  1  8 bits   5 bits
+```
+
+Cada campo proporciona información diferente.
+
+| Campo | Función |
+| --- | --- |
+| op | Identifica el formato de la instrucción |
+| op2 | Identifica operaciones del formato 2 |
+| op3 | Identifica operaciones del formato 3 |
+| rd | Registro destino |
+| rs1 | Primer registro fuente |
+| rs2 | Segundo registro fuente |
+| i (bit 13) | Indica si se utiliza un registro o un inmediato en el formato 3 |
+
+Los campos `op2` y `op3` se superponen parcialmente porque pertenecen a formatos de instrucciones diferentes.
+
+### Ejemplo
+
+```asm
+add %r1, %r2, %r3
+```
+
+Su código de máquina es:
+
+```text
+0x86004002
+
+10 | 00011 | 000000 | 00001 | 0 | 00000000 | 00010
+op    rd      op3      rs1    i    Reserv.    rs2
+```
+
+El IR almacena los 32 bits y permite que la unidad de control obtenga directamente:
+
+- La operación que debe realizarse: ADD.
+- El primer registro fuente: r1.
+- El segundo registro fuente: r2.
+- El registro destino: r3.
+
+```mermaid
+flowchart TD
+    M[Memoria principal] --> C[Bus C]
+    C --> IR[Registro de instrucciones IR]
+    IR --> OP[Campos de operación]
+    IR --> RS1[Campo rs1]
+    IR --> RS2[Campo rs2]
+    IR --> RD[Campo rd]
+    OP --> UC[Unidad de control]
+    RS1 --> UC
+    RS2 --> UC
+    RD --> UC
+```
+
+La unidad de control utiliza esta información para generar las señales correspondientes a los decodificadores, la ALU y los demás componentes.
+
+> [!IMPORTANT]
+> El IR almacena la instrucción y proporciona acceso a sus campos. La unidad de control es la encargada de interpretarlos y coordinar su ejecución.
+
+---
+
+## 4. Comparación de los registros
+
+| Registro | Característica particular | Motivo |
+| --- | --- | --- |
+| Registro general | 32 Flip-Flops | Almacena cualquier valor de 32 bits |
+| r0 | No necesita Flip-Flops | Siempre contiene cero |
+| PC | 30 Flip-Flops y 2 bits cableados a cero | Almacena direcciones múltiplos de 4 |
+| IR | Salidas específicas para cada campo | Facilita la decodificación de instrucciones |
+
+> [!SUMMARY] Idea fundamental
+> Estos registros tienen una estructura interna diferente porque cumplen funciones específicas.
+>
+> - **r0:** se simplifica porque siempre vale cero.
+> - **PC:** se simplifica porque sus dos últimos bits siempre son cero.
+> - **IR:** incorpora salidas adicionales para facilitar la interpretación del código de máquina.
+>
+> De esta manera se optimiza el hardware según la función de cada registro.
+
+
+![[Pasted image 20261207183437.png]]
+
+![[Pasted image 20261207183507.png]]
+
+# Microarquitectura ARC — Arquitectura microprogramada
+
+La microarquitectura de ARC está formada por dos grandes componentes:
+
+- **Trayecto de datos (Datapath):** realiza las operaciones y transporta los datos entre los componentes.
+- **Unidad de control (Control Unit):** coordina el funcionamiento del trayecto de datos.
+
+```text
+Microarquitectura ARC
+         │
+         ├── Trayecto de datos
+         │      ├── Registros
+         │      ├── Buses
+         │      ├── ALU
+         │      ├── Multiplexores
+         │      └── Decodificadores
+         │
+         └── Unidad de control
+                ├── Control Store
+                ├── MIR
+                ├── CS-Addr-MUX
+                ├── CSAI
+                └── CBL
+```
+
+## 1. Arquitectura microprogramada
+
+ARC utiliza una unidad de control microprogramada.
+
+Esto significa que las instrucciones del procesador se ejecutan mediante instrucciones internas más pequeñas, denominadas **microinstrucciones**.
+
+Por ejemplo, cuando escribimos:
+
+```asm
+add %r1, %r2, %r3
+```
+
+El procesador debe generar señales de control para:
+
+- Seleccionar el registro r1.
+- Seleccionar el registro r2.
+- Indicarle a la ALU que realice una suma.
+- Seleccionar el resultado de la ALU mediante el multiplexor.
+- Habilitar la escritura en r3.
+
+Una microinstrucción puede contener todas las señales necesarias para realizar varias de estas acciones simultáneamente.
+
+> [!IMPORTANT]
+> Una instrucción de Assembly puede necesitar una o varias microinstrucciones para ejecutarse.
+>
+> Las microinstrucciones controlan directamente el funcionamiento del hardware.
+
+---
+
+## 2. Control Store (CS)
+
+El **Control Store** es una memoria ROM interna de la unidad de control que almacena las microinstrucciones del procesador.
+
+Según la implementación de ARC de la diapositiva:
+
+- Contiene 2048 microinstrucciones.
+- Cada microinstrucción ocupa 41 bits.
+- Se necesitan 11 bits para direccionarlas.
+
+```text
+2^11 = 2048 microinstrucciones
+```
+
+Las microinstrucciones almacenadas en esta memoria forman el **microcódigo** del procesador.
+
+No debemos confundir esta memoria con la memoria principal.
+
+| Memoria principal | Control Store |
+| --- | --- |
+| Almacena instrucciones y datos del programa | Almacena microinstrucciones |
+| Instrucciones de 32 bits | Microinstrucciones de 41 bits |
+| Accesible mediante direcciones de memoria | Utilizada internamente por la unidad de control |
+
+---
+
+## 3. MIR — Microinstruction Register
+
+El MIR es el registro encargado de almacenar la microinstrucción que se está ejecutando.
+
+Cumple una función similar al IR, pero a nivel de microcódigo.
+
+| Registro | Contenido | Tamaño |
+| --- | --- | --- |
+| IR | Instrucción del programa | 32 bits |
+| MIR | Microinstrucción | 41 bits |
+
+```text
+Memoria principal ──► IR
+Control Store     ──► MIR
+```
+
+Los campos del MIR permiten generar señales para controlar:
+
+- Los decodificadores A, B y C.
+- La operación de la ALU.
+- Los multiplexores.
+- La lectura y escritura de memoria.
+- La selección de la próxima microinstrucción.
+
+---
+
+## 4. CS-Addr-MUX — Control Store Address Multiplexer
+
+Es el multiplexor encargado de seleccionar la dirección de la próxima microinstrucción que se ejecutará.
+
+Es decir, determina qué posición del Control Store debe leerse.
+
+Puede seleccionar entre tres alternativas:
+
+| Alternativa | Función |
+| --- | --- |
+| Next | Ejecutar la siguiente microinstrucción |
+| Decode | Seleccionar una microinstrucción según la instrucción almacenada en el IR |
+| Jump | Saltar a otra microinstrucción |
+
+Es similar conceptualmente a seleccionar la próxima instrucción de un programa, pero aplicado al microcódigo.
+
+---
+
+## 5. CSAI — Control Store Address Incrementer
+
+Es el componente encargado de incrementar la dirección de la microinstrucción.
+
+Permite avanzar secuencialmente por el microcódigo.
+
+Por ejemplo:
+
+```text
+Microinstrucción actual: 100
+Próxima microinstrucción: 101
+```
+
+A diferencia del PC, que normalmente se incrementa en 4 bytes, aquí se avanza una posición dentro del Control Store.
+
+---
+
+## 6. CBL — Control Branch Logic
+
+La CBL es la lógica de control de saltos del microcódigo.
+
+Determina cómo debe continuar la ejecución de las microinstrucciones según las condiciones correspondientes.
+
+Puede utilizar información como:
+
+- Los códigos de condición N, Z, V y C.
+- Campos de la instrucción almacenada en el IR.
+- Campos de la microinstrucción almacenada en el MIR.
+
+La CBL trabaja junto con el CS-Addr-MUX para seleccionar la próxima microinstrucción.
+
+> [!NOTE]
+> Así como un programa Assembly puede tener saltos condicionales e incondicionales, el microcódigo también puede modificar su flujo de ejecución.
+
+---
+
+## 7. IR y campos del código de máquina
+
+Como vimos anteriormente, el IR dispone de salidas específicas para los diferentes campos de una instrucción.
+
+| Campo | Función |
+| --- | --- |
+| op | Identifica el formato de la instrucción |
+| op2 | Identifica operaciones del formato 2 |
+| op3 | Identifica operaciones del formato 3 |
+| rd | Registro destino |
+| rs1 | Primer registro fuente |
+| rs2 | Segundo registro fuente |
+| Bit 13 | Indica si se utiliza un inmediato o un registro en el formato 3 |
+
+La unidad de control utiliza estos campos para determinar qué microcódigo debe ejecutar y qué registros deben participar.
+
+---
+
+## 8. Funcionamiento general
+
+Supongamos que queremos ejecutar:
+
+```asm
+add %r1, %r2, %r3
+```
+
+El funcionamiento general es el siguiente:
+
+1. Se busca la instrucción en memoria principal.
+2. Se almacena su código de máquina en el IR.
+3. Se interpretan los campos de la instrucción.
+4. Se selecciona la dirección del microcódigo correspondiente a ADD.
+5. Se lee una microinstrucción del Control Store.
+6. Se almacena la microinstrucción en el MIR.
+7. El MIR proporciona las señales de control al trayecto de datos.
+8. Se selecciona la próxima microinstrucción, hasta completar la ejecución.
+
+```mermaid
+flowchart TD
+    M[Memoria principal] --> IR[IR - Instrucción]
+    IR --> DEC[Decodificación]
+    DEC --> MUX[CS-Addr-MUX]
+    MUX --> CS[Control Store ROM]
+    CS --> MIR[MIR - Microinstrucción]
+    MIR --> DP[Trayecto de datos]
+    MIR --> CBL[Control Branch Logic]
+    DP --> CBL
+    CBL --> MUX
+```
+
+---
+
+## 9. Instrucción vs microinstrucción
+
+| Característica | Instrucción | Microinstrucción |
+| --- | --- | --- |
+| Tamaño | 32 bits | 41 bits |
+| Memoria | Memoria principal | Control Store |
+| Registro | IR | MIR |
+| Función | Indica qué operación realizar | Indica cómo controlar el hardware |
+| Accesible al programador | Sí | No directamente |
+| Ejemplo | ADD, LD, ST, BA | Seleccionar registros, configurar ALU y multiplexores |
+
+---
+
+## 10. Resumen conceptual
+
+> [!SUMMARY] Idea fundamental
+> La arquitectura microprogramada utiliza una memoria ROM interna que contiene microinstrucciones.
+>
+> Cuando el procesador recibe una instrucción, la unidad de control ejecuta el microcódigo correspondiente para generar las señales que necesita el trayecto de datos.
+
+```text
+Instrucción Assembly
+         ↓
+Código de máquina
+         ↓
+        IR
+         ↓
+Selección del microcódigo
+         ↓
+Control Store
+         ↓
+        MIR
+         ↓
+Señales de control
+         ↓
+Trayecto de datos
+         ↓
+Ejecución de la operación
+```
+
+En definitiva, el programador indica **qué debe hacer el procesador** mediante las instrucciones de Assembly, mientras que el microcódigo indica **cómo debe hacerlo internamente**.
