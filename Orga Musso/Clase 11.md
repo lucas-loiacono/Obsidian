@@ -9,3 +9,29 @@
 ![[Pasted image 20261208190450.png]]
 
 ![[Pasted image 20261208190506.png]]
+
+![[Pasted image 20261208191012.png]]
+
+![[Pasted image 20261208191023.png]]
+
+![[Pasted image 20261208191033.png]]
+
+![[Pasted image 20261208191042.png]]
+
+![[Pasted image 20261208191054.png]]
+
+![[Pasted image 20261208191110.png]]
+
+![[Pasted image 20261208191146.png]]
+
+![[Pasted image 20261208191159.png]]
+
+![[Pasted image 20261208191217.png]]
+
+![[Pasted image 20261208191232.png]]
+
+![[Pasted image 20261208191244.png]]
+
+![[Pasted image 20261208191303.png]]
+
+![[Pasted image 20261208191311.png]]
