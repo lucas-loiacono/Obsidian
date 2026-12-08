@@ -214,3 +214,7 @@ Las limitaciones mencionadas corresponden al modelo básico presentado en la dia
 ![[Pasted image 20261207212226.png]]
 
 ![[Pasted image 20261207212316.png]]
+
+![[Pasted image 20261207212523.png]]
+
+![[Pasted image 20261207213234.png]]
