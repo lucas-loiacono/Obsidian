@@ -1281,6 +1281,623 @@ El problema es que la cantidad de registros disponibles es limitada.
 
 ![[Pasted image 20261207211756.png]]
 
+# Ensamblador (Assembler)
+
+El ensamblador es el programa encargado de traducir el código Assembly a código de máquina, es decir, a las instrucciones binarias que puede interpretar y ejecutar el procesador.
+
+```mermaid
+flowchart LR
+    A[Lenguaje de alto nivel] -->|Compilación| B[Código Assembly]
+    B -->|Ensamblado| C[Código de máquina]
+```
+
+## Transcodificación
+
+Existe una relación 1 a 1 entre las instrucciones reales de Assembly y las instrucciones de código de máquina.
+
+Por ejemplo:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Su representación en código de máquina es:
+
+```text
+Hexadecimal: 0x86004002
+Binario:     10000110000000000100000000000010
+```
+
+A diferencia del compilador, que puede necesitar varias instrucciones Assembly para representar una sentencia de alto nivel, el ensamblador codifica cada instrucción real según su formato.
+
+> [!NOTE]
+> La relación 1 a 1 se cumple para las instrucciones reales del procesador, no necesariamente para las macros, directivas y pseudoinstrucciones.
+
+---
+
+## Funcionalidades del ensamblador
+
+El ensamblador ofrece diferentes herramientas para facilitar la programación.
+
+### Representación simbólica de direcciones y constantes
+
+Permite utilizar nombres en lugar de escribir directamente direcciones de memoria o valores numéricos.
+
+```asm
+valor: 25
+
+ld [valor], %r1
+```
+
+El ensamblador reemplaza la etiqueta `valor` por la dirección de memoria correspondiente.
+
+También permite definir constantes:
+
+```asm
+cantidad .equ 10
+```
+
+En este caso, `cantidad` representa el valor 10 y no una dirección de memoria.
+
+### Definir la ubicación de las variables en memoria
+
+Mediante la directiva `.org` podemos indicar a partir de qué dirección se colocarán las instrucciones y los datos.
+
+```asm
+.org 2048
+
+x: 15
+y: 9
+```
+
+Las posiciones de memoria serán:
+
+| Variable | Dirección | Contenido |
+| --- | --- | --- |
+| x | 2048 | 15 |
+| y | 2052 | 9 |
+
+### Inicializar variables antes de la ejecución
+
+Permite establecer el contenido inicial de las posiciones de memoria.
+
+```asm
+x: 15
+y: 9
+resultado: 0
+```
+
+Estos valores forman parte de los datos iniciales del programa. No es necesario ejecutar instrucciones para inicializarlos.
+
+### Aritmética en tiempo de ensamblado
+
+El ensamblador puede resolver determinadas expresiones matemáticas antes de que el programa se ejecute.
+
+Por ejemplo:
+
+```asm
+ld %r3, [array]+20, %r7
+```
+
+Si la etiqueta `array` representa la dirección 2048, el ensamblador puede calcular:
+
+```text
+array + 20 = 2048 + 20 = 2068
+```
+
+La dirección efectiva durante la ejecución será:
+
+```text
+Dirección efectiva = contenido de r3 + 2068
+```
+
+El cálculo de `array + 20` lo realiza el ensamblador, mientras que la suma con el contenido de `%r3` la realiza el procesador durante la ejecución.
+
+### Utilizar variables de otros módulos
+
+Permite hacer referencia a símbolos definidos en otros archivos mediante directivas como `.global` y `.extern`.
+
+El enlazador se encarga posteriormente de resolver las referencias entre módulos.
+
+### Utilizar macros
+
+Permite asignar un nombre a un fragmento de código para reutilizarlo.
+
+```asm
+.macro incrementar registro
+    add registro, 1, registro
+.endmacro
+```
+
+Si escribimos:
+
+```asm
+incrementar %r1
+```
+
+El ensamblador lo reemplaza por:
+
+```asm
+add %r1, 1, %r1
+```
+
+Las macros se expanden durante el ensamblado, no durante la ejecución.
+
+---
+
+# Directivas al ensamblador (ARC Tools)
+
+Las directivas son indicaciones que le damos al ensamblador para determinar cómo debe procesar el código fuente.
+
+No son instrucciones que ejecuta directamente el procesador.
+
+## Diferencia entre instrucciones y directivas
+
+| Característica | Instrucciones | Directivas |
+| --- | --- | --- |
+| Interpretadas por | Procesador, una vez codificadas | Ensamblador |
+| Momento | Tiempo de ejecución | Tiempo de ensamblado |
+| Dependencia | Arquitectura del procesador | Programa ensamblador |
+| Generan instrucciones de máquina | Sí | No necesariamente |
+| Ejemplos | `add`, `ld`, `st`, `ba` | `.org`, `.equ`, `.dwb` |
+
+Algunas directivas reservan espacio o afectan la información que se coloca en memoria, mientras que otras solamente proporcionan información al ensamblador.
+
+## Directivas disponibles
+
+| Directiva | Nombre o significado | Función |
+| --- | --- | --- |
+| `.equ` | Equate | Define una constante simbólica. |
+| `.begin` | Begin | Indica el comienzo del ensamblado. |
+| `.end` | End | Indica el final del ensamblado. |
+| `.org` | Origin | Modifica el contador de ubicación. |
+| `.dwb` | Define Word Block | Reserva un bloque de palabras. |
+| `.global` | Global | Permite utilizar un símbolo desde otros módulos. |
+| `.extern` | External | Indica que un símbolo está definido en otro módulo. |
+| `.macro` | Macro | Comienza la definición de una macro. |
+| `.endmacro` | End Macro | Finaliza la definición de una macro. |
+
+---
+
+## .equ
+
+Asocia un símbolo con un valor constante.
+
+```asm
+cantidad .equ 25
+```
+
+Cada vez que utilizamos `cantidad`, el ensamblador utiliza el valor 25.
+
+No reserva espacio en memoria.
+
+---
+
+## .begin y .end
+
+Indican dónde comienza y termina el código que debe procesar el ensamblador.
+
+```asm
+.begin
+
+! Código del programa
+
+.end
+```
+
+> [!IMPORTANT]
+> `.end` indica el final del ensamblado, no el final de la ejecución del procesador.
+
+---
+
+## .org
+
+Establece el valor del contador de ubicación del ensamblador.
+
+```asm
+.org 2048
+```
+
+Las instrucciones y datos siguientes comenzarán a ubicarse a partir de la dirección 2048.
+
+No modifica directamente el PC durante la ejecución.
+
+---
+
+## .dwb
+
+Reserva un bloque de palabras consecutivas en memoria.
+
+En ARC, cada palabra ocupa 32 bits, es decir, 4 bytes.
+
+```asm
+array: .dwb 5
+```
+
+Reserva:
+
+```text
+5 palabras × 4 bytes = 20 bytes
+```
+
+Si el arreglo comienza en la dirección 2048:
+
+| Elemento | Dirección |
+| --- | --- |
+| array[0] | 2048 |
+| array[1] | 2052 |
+| array[2] | 2056 |
+| array[3] | 2060 |
+| array[4] | 2064 |
+
+La siguiente posición disponible será 2068.
+
+> [!NOTE]
+> `.dwb` reserva espacio para almacenar datos. No representa una instrucción que ejecuta el procesador.
+
+---
+
+## .global y .extern
+
+Permiten trabajar con símbolos pertenecientes a diferentes módulos.
+
+### Módulo 1
+
+```asm
+.global x
+
+x: 25
+```
+
+La directiva `.global` permite que otros módulos utilicen el símbolo `x`.
+
+### Módulo 2
+
+```asm
+.extern x
+
+ld [x], %r1
+```
+
+La directiva `.extern` indica que `x` está definido en otro módulo.
+
+El enlazador resolverá la referencia correspondiente.
+
+---
+
+## .macro y .endmacro
+
+Permiten definir fragmentos de código reutilizables.
+
+```asm
+.macro sumar a, b, resultado
+    add a, b, resultado
+.endmacro
+```
+
+Utilización:
+
+```asm
+sumar %r1, %r2, %r3
+```
+
+Código resultante después de la expansión:
+
+```asm
+add %r1, %r2, %r3
+```
+
+La macro no requiere utilizar `call` ni `jmpl`, porque su código se inserta durante el ensamblado.
+
+---
+
+# Ensamblador: Obtención de código de máquina
+
+El ensamblador transforma las instrucciones Assembly en instrucciones binarias respetando los formatos definidos por el ISA del procesador.
+
+En ARC, cada instrucción ocupa 32 bits (4 bytes).
+
+## Ejemplo de la diapositiva
+
+```asm
+.begin
+.org 2048
+
+main:
+    ld [x], %r1
+    ld [y], %r2
+    addcc %r1, %r2, %r3
+    st %r3, [z]
+    jmpl %r15 + 4, %r0
+
+x: 15
+y: 9
+z: 0
+
+.end
+```
+
+El programa carga dos números desde memoria, los suma y almacena el resultado.
+
+## 1. Determinar las direcciones de memoria
+
+El ensamblador utiliza un contador de ubicación para determinar dónde se encuentra cada instrucción y cada dato.
+
+Como `.org` establece la dirección inicial en 2048 y cada instrucción o palabra ocupa 4 bytes:
+
+| Dirección decimal | Dirección hexadecimal | Contenido |
+| --- | --- | --- |
+| 2048 | 0x800 | `ld [x], %r1` |
+| 2052 | 0x804 | `ld [y], %r2` |
+| 2056 | 0x808 | `addcc %r1, %r2, %r3` |
+| 2060 | 0x80C | `st %r3, [z]` |
+| 2064 | 0x810 | `jmpl %r15 + 4, %r0` |
+| 2068 | 0x814 | 15 |
+| 2072 | 0x818 | 9 |
+| 2076 | 0x81C | 0 |
+
+## 2. Construir la tabla de símbolos
+
+El ensamblador asocia cada etiqueta con su dirección correspondiente.
+
+| Símbolo | Dirección |
+| --- | --- |
+| main | 2048 |
+| x | 2068 |
+| y | 2072 |
+| z | 2076 |
+
+De esta manera, puede resolver las referencias simbólicas de las instrucciones.
+
+Por ejemplo:
+
+```asm
+ld [x], %r1
+ld [y], %r2
+```
+
+Equivale a:
+
+```asm
+ld [2068], %r1
+ld [2072], %r2
+```
+
+> [!IMPORTANT]
+> La etiqueta representa la dirección de memoria, no el contenido almacenado en ella.
+>
+> x = 2068
+>
+> M[x] = M[2068] = 15
+
+---
+
+## 3. Codificar las instrucciones
+
+Una vez determinadas las direcciones, el ensamblador puede construir el código de máquina utilizando los formatos de instrucciones de ARC.
+
+### Formato de acceso a memoria
+
+Las instrucciones `ld` y `st` utilizan el formato 3, con `op = 11`.
+
+Existen dos variantes dependiendo del bit `i`.
+
+### Variante con registros (i = 0)
+
+```text
+| op | rd |  op3   | rs1 | i | Reservado | rs2 |
+|  2 |  5 |   6    |  5  | 1 |     8     |  5  |
+
+Total: 32 bits
+```
+
+La dirección efectiva se calcula mediante:
+
+```text
+Dirección = contenido de rs1 + contenido de rs2
+```
+
+### Variante con inmediato (i = 1)
+
+```text
+| op | rd |  op3   | rs1 | i | simm13 |
+|  2 |  5 |   6    |  5  | 1 |   13   |
+
+Total: 32 bits
+```
+
+La dirección efectiva se calcula mediante:
+
+```text
+Dirección = contenido de rs1 + simm13
+```
+
+El inmediato de 13 bits tiene signo, por lo que su rango es:
+
+```text
+Mínimo: -4096
+Máximo:  4095
+```
+
+### Significado de los campos
+
+| Campo | Función |
+| --- | --- |
+| op | Identifica el formato de instrucción. |
+| rd | Registro destino en `ld` y registro origen del dato en `st`. |
+| op3 | Identifica la operación específica. |
+| rs1 | Primer registro utilizado para calcular la dirección. |
+| i | Determina si se utiliza un registro o un inmediato. |
+| rs2 | Segundo registro utilizado para calcular la dirección. |
+| simm13 | Valor inmediato de 13 bits con signo. |
+
+Los códigos de operación para los accesos a memoria son:
+
+| Instrucción | op | op3 |
+| --- | --- | --- |
+| ld | 11 | 000000 |
+| st | 11 | 000100 |
+
+---
+
+## 4. Ejemplo de codificación de LD
+
+Tenemos la instrucción:
+
+```asm
+ld [x], %r1
+```
+
+Como `x` representa la dirección 2068:
+
+```asm
+ld [2068], %r1
+```
+
+El ensamblador utiliza los siguientes campos:
+
+| Campo | Valor | Significado |
+| --- | --- | --- |
+| op | 11 | Acceso a memoria |
+| rd | 00001 | Registro r1 |
+| op3 | 000000 | Operación ld |
+| rs1 | 00000 | Registro r0 |
+| i | 1 | Utiliza un inmediato |
+| simm13 | 0100000010100 | Dirección 2068 |
+
+Como `%r0` siempre vale cero:
+
+```text
+Dirección efectiva = r0 + 2068
+Dirección efectiva = 0 + 2068
+Dirección efectiva = 2068
+```
+
+Uniendo todos los campos:
+
+```text
+11 00001 000000 00000 1 0100000010100
+```
+
+Código de máquina:
+
+```text
+Binario:     11000010000000000010100000010100
+Hexadecimal: 0xC2002814
+```
+
+Durante la ejecución, el procesador interpreta esta instrucción y realiza:
+
+```text
+r1 = M[2068]
+r1 = 15
+```
+
+### Segunda instrucción
+
+```asm
+ld [y], %r2
+```
+
+Como `y` representa la dirección 2072:
+
+```text
+11 00010 000000 00000 1 0100000011000
+```
+
+Código de máquina:
+
+```text
+Binario:     11000100000000000010100000011000
+Hexadecimal: 0xC4002818
+```
+
+Durante la ejecución:
+
+```text
+r2 = M[2072]
+r2 = 9
+```
+
+---
+
+## 5. Ejecución del programa
+
+Una vez ensamblado y cargado el programa en memoria, el procesador ejecuta las instrucciones.
+
+```asm
+ld [x], %r1
+```
+
+Carga el valor 15 en `%r1`.
+
+```asm
+ld [y], %r2
+```
+
+Carga el valor 9 en `%r2`.
+
+```asm
+addcc %r1, %r2, %r3
+```
+
+Suma los valores y actualiza los flags.
+
+```text
+r3 = 15 + 9
+r3 = 24
+```
+
+```asm
+st %r3, [z]
+```
+
+Guarda el resultado en memoria.
+
+```text
+M[2076] = 24
+```
+
+```asm
+jmpl %r15 + 4, %r0
+```
+
+Retorna a la instrucción siguiente al `call`, suponiendo que el procedimiento fue invocado previamente mediante dicha instrucción.
+
+> [!NOTE]
+> La diapositiva utiliza un retorno de subrutina. Si el código se ejecutara como un programa independiente, sería necesario establecer una forma adecuada de finalizarlo.
+
+---
+
+## Tiempo de ensamblado vs. tiempo de ejecución
+
+| Tiempo de ensamblado | Tiempo de ejecución |
+| --- | --- |
+| Se procesan las directivas. | Se ejecutan las instrucciones. |
+| Se construye la tabla de símbolos. | Se modifican los registros. |
+| Se calculan las direcciones de las etiquetas. | Se realizan operaciones en la ALU. |
+| Se expanden las macros. | Se realizan accesos a memoria. |
+| Se genera código de máquina. | Se actualizan los flags y el PC. |
+
+```mermaid
+flowchart TD
+    A[Código Assembly] --> B[Ensamblador]
+    B --> C[Procesamiento de directivas]
+    B --> D[Tabla de símbolos]
+    B --> E[Codificación de instrucciones]
+    C --> F[Código de máquina y datos]
+    D --> F
+    E --> F
+    F --> G[Carga en memoria]
+    G --> H[Ejecución por el procesador]
+```
+
+> [!IMPORTANT] Idea fundamental
+> El ensamblador se encarga de resolver los símbolos, procesar las directivas y transformar las instrucciones Assembly en código de máquina.
+>
+> El procesador no conoce las etiquetas, las macros ni las directivas. Solamente interpreta y ejecuta las instrucciones de máquina que encuentra en memoria.
+
+
 ![[Pasted image 20261207211947.png]]
 
 ![[Pasted image 20261207212018.png]]
