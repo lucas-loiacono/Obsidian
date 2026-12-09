@@ -71,3 +71,7 @@
 ![[Pasted image 20261208231418.png]]
 
 ![[Pasted image 20261208231428.png]]
+
+![[Pasted image 20261208231443.png]]
+
+![[Pasted image 20261208231452.png]]
