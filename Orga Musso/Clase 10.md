@@ -582,11 +582,697 @@ También podríamos tener un compilador que se ejecute en nuestra computadora y 
 
 ![[Pasted image 20261207205619.png]]
 
+# El proceso de compilación
+
+El proceso de compilación consiste en transformar el código fuente escrito en un lenguaje de alto nivel en código Assembly, mediante una serie de etapas de análisis y generación de código.
+
+El compilador no realiza una traducción directa, sino que primero debe comprender la estructura y el significado del programa.
+
+```mermaid
+flowchart TD
+    A[Código fuente] --> B[Análisis léxico]
+    B --> C[Análisis sintáctico]
+    C --> D[Análisis semántico]
+    D --> E[Mapeo de acciones]
+    E --> F[Generación de código]
+    F --> G[Código Assembly]
+```
+
+## Front-end y Back-end
+
+El compilador se divide en dos grandes partes:
+
+### Front-end
+
+Es la parte encargada de analizar y comprender el código fuente. Es principalmente independiente de la arquitectura del procesador.
+
+Comprende:
+
+- Análisis léxico.
+- Análisis sintáctico.
+- Análisis semántico.
+
+### Back-end
+
+Es la parte encargada de transformar el programa analizado en instrucciones para una arquitectura determinada.
+
+Comprende, según el modelo de las diapositivas:
+
+- Mapeo de acciones.
+- Generación de código.
+
+Es dependiente de la arquitectura del procesador, ya que cada arquitectura posee sus propias instrucciones, registros y modos de direccionamiento.
+
+---
+
+## 1. Análisis léxico
+
+Es la primera etapa del proceso de compilación.
+
+Se encarga de leer el código fuente e identificar los elementos que lo componen, denominados **tokens**.
+
+Estos elementos pueden ser:
+
+- Palabras reservadas.
+- Identificadores (nombres de variables y funciones).
+- Operadores.
+- Constantes.
+- Símbolos especiales.
+
+### Ejemplo
+
+Código fuente:
+
+```c
+Total = Precio * 5;
+```
+
+El análisis léxico identifica:
+
+| Elemento | Tipo |
+| --- | --- |
+| Total | Identificador |
+| = | Operador de asignación |
+| Precio | Identificador |
+| * | Operador de multiplicación |
+| 5 | Constante |
+| ; | Delimitador |
+
+El compilador puede representar la sentencia de la siguiente manera:
+
+```text
+id1 = id2 * Cte ;
+```
+
+En esta etapa comienza la identificación de los símbolos que serán registrados en la tabla de símbolos.
+
+> [!IMPORTANT]
+> El análisis léxico identifica qué elementos componen el código, pero todavía no verifica si están correctamente organizados.
+
+---
+
+## 2. Análisis sintáctico
+
+Se encarga de verificar que los elementos identificados durante el análisis léxico estén organizados según las reglas gramaticales del lenguaje.
+
+### Ejemplo
+
+```c
+Total = Precio * 5;
+```
+
+El compilador reconoce que existe una asignación y que, dentro de ella, existe una expresión de multiplicación.
+
+```mermaid
+flowchart TD
+    A[Asignación] --> B[Total]
+    A --> C[Multiplicación]
+    C --> D[Precio]
+    C --> E[5]
+```
+
+Un ejemplo de error sintáctico sería:
+
+```c
+Total = * Precio 5;
+```
+
+Los elementos existen y pueden ser reconocidos individualmente, pero no están organizados correctamente.
+
+> [!IMPORTANT]
+> El análisis sintáctico verifica que el código respete las reglas de escritura del lenguaje.
+
+---
+
+## 3. Análisis semántico
+
+Se encarga de verificar que el código, además de estar correctamente escrito, tenga un significado válido según las reglas del lenguaje.
+
+Entre otras cosas, verifica:
+
+- El tipo de cada variable.
+- El ámbito de las variables.
+- Que las variables estén declaradas.
+- La compatibilidad de tipos en las expresiones.
+- La utilización correcta de funciones y operadores.
+
+### Ejemplo válido
+
+```c
+int Precio = 100;
+int Total;
+
+Total = Precio * 5;
+```
+
+La operación es válida porque los operandos son compatibles con la multiplicación.
+
+### Ejemplo de error semántico
+
+```c
+char *Precio = "Hola";
+int Total;
+
+Total = Precio * 5;
+```
+
+La estructura sintáctica es correcta, pero no es válido multiplicar un puntero por un número entero en C.
+
+> [!IMPORTANT]
+> El análisis sintáctico verifica cómo está escrito el código, mientras que el análisis semántico verifica si lo que está escrito tiene un significado válido.
+
+---
+
+## Tabla de símbolos
+
+Es una estructura de datos utilizada por el compilador para almacenar información sobre los símbolos del programa.
+
+Puede contener:
+
+- Nombre del identificador.
+- Tipo de dato.
+- Ámbito.
+- Ubicación o información de almacenamiento.
+- Tamaño.
+
+Por ejemplo:
+
+```c
+int Precio = 100;
+int Total;
+```
+
+Una representación simplificada de la tabla de símbolos sería:
+
+| Identificador | Tipo | Tamaño |
+| --- | --- | --- |
+| Precio | int | 4 bytes |
+| Total | int | 4 bytes |
+
+Suponiendo una arquitectura donde los enteros ocupan 32 bits.
+
+La tabla de símbolos se construye, completa y consulta durante las distintas etapas de compilación.
+
+---
+
+## 4. Mapeo de acciones
+
+Consiste en asociar las operaciones del lenguaje de alto nivel con las instrucciones Assembly disponibles en la arquitectura de destino.
+
+El compilador debe decidir:
+
+- Qué instrucciones utilizar.
+- Qué registros utilizar.
+- Qué variables almacenar en registros.
+- Cuándo acceder a memoria.
+- Cómo implementar las estructuras de control.
+
+### Ejemplo
+
+Código en C:
+
+```c
+A = B + 4;
+```
+
+Una posible traducción a Assembly ARC sería:
+
+```asm
+ld [B], %r1
+add %r1, 4, %r2
+st %r2, [A]
+```
+
+El compilador determina que debe:
+
+1. Cargar el contenido de B en un registro.
+2. Realizar la suma mediante la ALU.
+3. Guardar el resultado en la posición de memoria correspondiente a A.
+
+> [!NOTE]
+> Una sola sentencia de alto nivel puede necesitar varias instrucciones Assembly para realizarse.
+>
+> El mapeo de acciones depende del ISA (Instruction Set Architecture) del procesador.
+
+---
+
+## 5. Generación de código
+
+Es la etapa final del proceso de compilación presentado en las diapositivas.
+
+Una vez determinadas las instrucciones, los registros y las operaciones necesarias, el compilador genera el código Assembly correspondiente.
+
+```mermaid
+flowchart TD
+    A[Código analizado] --> B[Selección de instrucciones]
+    B --> C[Asignación de registros]
+    C --> D[Generación de código Assembly]
+```
+
+Este código será posteriormente procesado por el ensamblador para obtener código de máquina.
+
+> [!IMPORTANT]
+> La salida del compilador, en el modelo estudiado, es código Assembly. La traducción de Assembly a código de máquina corresponde al ensamblador.
+
+---
+
+## Manejo de errores
+
+Durante las diferentes etapas, el compilador puede detectar errores e informar al programador.
+
+| Tipo de error | Ejemplo |
+| --- | --- |
+| Léxico | Utilizar un carácter no reconocido por el lenguaje. |
+| Sintáctico | Olvidar un punto y coma. |
+| Semántico | Utilizar una variable no declarada. |
+
+El manejo de errores no constituye una única etapa, sino que está presente a lo largo del proceso de compilación.
+
+---
+
+## Resumen general
+
+| Etapa | Función | Parte |
+| --- | --- | --- |
+| Análisis léxico | Identifica los elementos del código. | Front-end |
+| Análisis sintáctico | Verifica la estructura gramatical. | Front-end |
+| Análisis semántico | Verifica el significado y la compatibilidad de tipos. | Front-end |
+| Mapeo de acciones | Determina las instrucciones y los registros necesarios. | Back-end |
+| Generación de código | Produce el código Assembly. | Back-end |
+
+```text
+Código fuente
+      ↓
+Identificar los elementos
+      ↓
+Verificar su estructura
+      ↓
+Verificar su significado
+      ↓
+Determinar instrucciones y registros
+      ↓
+Generar código Assembly
+```
+
+> [!IMPORTANT] Idea fundamental
+> El front-end comprende y verifica el programa, mientras que el back-end determina cómo implementarlo utilizando las instrucciones y los recursos disponibles en el procesador de destino.
+
+
 ![[Pasted image 20261207205637.png]]
 
 ![[Pasted image 20261207210439.png]]
 
 ![[Pasted image 20261207211052.png]]
+
+# Compiladores: Mapeo de acciones
+
+El mapeo de acciones es la etapa de compilación encargada de transformar las sentencias de un lenguaje de alto nivel en instrucciones Assembly.
+
+El compilador debe determinar qué instrucciones utilizar, qué registros necesita y cómo almacenar los datos.
+
+Existen tres grandes tipos de instrucciones:
+
+- Operaciones aritméticas y lógicas.
+- Control de flujo del programa.
+- Movimiento de datos.
+
+---
+
+## 1. Operaciones aritméticas y lógicas
+
+El compilador transforma las expresiones matemáticas y lógicas del lenguaje de alto nivel en instrucciones que puede ejecutar el procesador.
+
+### Ejemplo
+
+Código en C:
+
+```c
+A = B + 4;
+```
+
+Código Assembly ARC:
+
+```asm
+ld [B], %r1
+add %r1, 4, %r2
+st %r2, [A]
+```
+
+Funcionamiento:
+
+1. `ld`: carga el contenido de la variable B en el registro `%r1`.
+2. `add`: suma el contenido de `%r1` con el valor inmediato 4 y guarda el resultado en `%r2`.
+3. `st`: guarda el contenido de `%r2` en la posición de memoria de A.
+
+```mermaid
+flowchart TD
+    A[Memoria: variable B] -->|ld| B[Registro r1]
+    B --> C[ALU: suma con 4]
+    C --> D[Registro r2]
+    D -->|st| E[Memoria: variable A]
+```
+
+### Arquitecturas RISC
+
+En arquitecturas RISC como ARC, las operaciones aritméticas y lógicas trabajan con registros y valores inmediatos, no directamente con operandos almacenados en memoria.
+
+Por eso, si una variable se encuentra en memoria, primero debemos cargarla en un registro.
+
+Los modos de direccionamiento disponibles dependen del ISA del procesador.
+
+### Administración de registros
+
+El compilador debe administrar los registros disponibles, ya que su cantidad es limitada.
+
+Debe decidir:
+
+- Qué variables mantener en registros.
+- Qué registros contienen valores que ya no son necesarios y pueden reutilizarse.
+- Qué valores guardar temporalmente en el stack cuando no hay suficientes registros.
+
+Guardar temporalmente un valor de un registro en memoria por falta de registros disponibles se denomina **Register Spilling**.
+
+> [!IMPORTANT]
+> Guardar variables en registros es más eficiente que acceder constantemente a memoria. Por eso, el compilador intenta aprovechar al máximo los registros disponibles.
+
+---
+
+## 2. Control de flujo del programa
+
+Los lenguajes de alto nivel poseen estructuras como:
+
+- `goto`
+- `if / else`
+- `while`
+- `do while`
+- `for`
+
+En Assembly estas estructuras se implementan mediante comparaciones, códigos de condición (flags) y saltos.
+
+### Goto
+
+Código en C:
+
+```c
+goto etiqueta;
+```
+
+Código Assembly:
+
+```asm
+ba etiqueta
+```
+
+`ba` (Branch Always) realiza un salto incondicional hacia la etiqueta indicada.
+
+---
+
+### If / Else
+
+Código en C:
+
+```c
+if (A == B) {
+    // Sentencia 1
+} else {
+    // Sentencia 2
+}
+```
+
+Suponiendo que A está en `%r1` y B en `%r2`:
+
+```asm
+subcc %r1, %r2, %r0
+bne else1
+
+! Código de la sentencia 1
+ba fin
+
+else1:
+! Código de la sentencia 2
+
+fin:
+```
+
+Funcionamiento:
+
+1. `subcc` resta los valores de `%r1` y `%r2`, actualizando los flags.
+2. El resultado de la resta se descarta porque el registro destino es `%r0`.
+3. Si los valores son diferentes, Z = 0 y `bne` salta a `else1`.
+4. Si los valores son iguales, Z = 1 y se ejecuta la sentencia 1.
+5. El `ba fin` evita que también se ejecute el código del else.
+
+```mermaid
+flowchart TD
+    A["Comparar A y B"] --> B{"¿A == B?"}
+    B -->|Sí| C[Sentencia 1]
+    B -->|No| D[Sentencia 2]
+    C --> E[Fin]
+    D --> E
+```
+
+> [!NOTE]
+> No necesitamos guardar el resultado de la resta. Solamente nos interesa conocer el estado de los flags para realizar el salto correspondiente.
+
+---
+
+### While
+
+El while verifica la condición antes de ejecutar el cuerpo del ciclo.
+
+Código en C:
+
+```c
+while (r1 == r2) {
+    r3 = r3 + 1;
+}
+```
+
+Código Assembly:
+
+```asm
+ba test
+
+true:
+    add %r3, 1, %r3
+
+test:
+    subcc %r1, %r2, %r0
+    be true
+```
+
+Funcionamiento:
+
+1. `ba test` salta directamente a la comprobación de la condición.
+2. `subcc` compara `%r1` con `%r2`.
+3. Si son iguales, Z = 1 y `be true` salta al cuerpo del ciclo.
+4. Se incrementa `%r3`.
+5. Se vuelve a comprobar la condición.
+6. Si son diferentes, Z = 0 y el ciclo termina.
+
+```mermaid
+flowchart TD
+    A[Inicio] --> B{"¿r1 == r2?"}
+    B -->|Sí| C[Incrementar r3]
+    C --> B
+    B -->|No| D[Fin]
+```
+
+El cuerpo del while puede no ejecutarse ninguna vez.
+
+---
+
+### Do While
+
+El do while ejecuta primero el cuerpo del ciclo y después verifica la condición.
+
+Código en C:
+
+```c
+do {
+    r3 = r3 + 1;
+} while (r1 == r2);
+```
+
+Código Assembly:
+
+```asm
+true:
+    add %r3, 1, %r3
+
+test:
+    subcc %r1, %r2, %r0
+    be true
+```
+
+Funcionamiento:
+
+1. Se incrementa `%r3`.
+2. Se comparan `%r1` y `%r2`.
+3. Si son iguales, `be true` vuelve al comienzo del ciclo.
+4. Si son diferentes, el ciclo termina.
+
+```mermaid
+flowchart TD
+    A[Inicio] --> B[Incrementar r3]
+    B --> C{"¿r1 == r2?"}
+    C -->|Sí| B
+    C -->|No| D[Fin]
+```
+
+### Diferencia entre While y Do While
+
+| Característica | While | Do While |
+| --- | --- | --- |
+| Evaluación de la condición | Al principio | Al final |
+| Ejecuciones mínimas | 0 | 1 |
+| Salto inicial hacia la condición | Sí, en esta implementación | No |
+
+> [!NOTE]
+> En la diapositiva aparece `add %r2, 1, %r3` en ambos ciclos. Para representar correctamente `r3 = r3 + 1`, debe utilizarse `add %r3, 1, %r3`.
+>
+> Además, estos ejemplos generan un ciclo infinito si r1 y r2 son iguales, porque ninguno de los dos modifica su valor dentro del ciclo.
+
+---
+
+## 3. Movimiento de datos y almacenamiento de variables
+
+El compilador debe determinar dónde almacenar las variables del programa.
+
+Las principales posibilidades son:
+
+- Memoria estática.
+- Stack (pila).
+- Registros del procesador.
+
+### Variables estáticas y globales
+
+Son variables que permanecen durante todo el tiempo de ejecución del programa.
+
+Por ejemplo, en C:
+
+```c
+int contador = 10;
+
+int main() {
+    contador++;
+}
+```
+
+Una posible representación en ARC sería:
+
+```asm
+contador: 10
+
+main:
+    ld [contador], %r1
+    add %r1, 1, %r1
+    st %r1, [contador]
+```
+
+La variable tiene un espacio de memoria reservado durante toda la ejecución.
+
+En el modelo simplificado de las diapositivas, su posición de memoria es conocida durante la compilación. En sistemas reales, la dirección definitiva también puede determinarse durante el enlazado o la carga del programa.
+
+---
+
+### Variables locales
+
+Son variables declaradas dentro de una función o procedimiento.
+
+Por ejemplo:
+
+```c
+void funcion() {
+    int x = 10;
+}
+```
+
+Las variables locales automáticas existen mientras se ejecuta el procedimiento correspondiente.
+
+Generalmente se almacenan en el stack o directamente en registros.
+
+En ARC, podemos reservar espacio en el stack utilizando `%r14`, que funciona como Stack Pointer.
+
+```asm
+add %r14, -4, %r14
+or %r0, 10, %r1
+st %r1, %r14
+```
+
+Funcionamiento:
+
+1. Se decrementa el Stack Pointer en 4 bytes para reservar espacio.
+2. Se carga el valor 10 en `%r1`.
+3. Se guarda el valor en el stack.
+
+Cuando termina el procedimiento, podemos liberar ese espacio:
+
+```asm
+add %r14, 4, %r14
+```
+
+> [!NOTE]
+> Liberar espacio del stack no significa borrar físicamente su contenido. Significa que ese espacio deja de considerarse ocupado y puede reutilizarse.
+
+---
+
+### Variables almacenadas en registros
+
+Siempre que sea posible, el compilador intenta almacenar las variables directamente en registros.
+
+Por ejemplo:
+
+```c
+int x = 10;
+x = x + 1;
+```
+
+Podría representarse como:
+
+```asm
+or %r0, 10, %r1
+add %r1, 1, %r1
+```
+
+En este caso, la variable x permanece en `%r1` y no necesitamos realizar instrucciones `ld` o `st`.
+
+Esto permite:
+
+- Reducir los accesos a memoria.
+- Disminuir la cantidad de instrucciones.
+- Mejorar el rendimiento del programa.
+
+El problema es que la cantidad de registros disponibles es limitada.
+
+---
+
+## Resumen del almacenamiento de variables
+
+| Almacenamiento | Duración | Ubicación |
+| --- | --- | --- |
+| Variables estáticas y globales | Toda la ejecución del programa | Memoria estática |
+| Variables locales automáticas | Durante su ámbito de ejecución | Stack o registros |
+| Valores temporales | Mientras sean necesarios | Registros o stack |
+
+---
+
+## Resumen del mapeo de acciones
+
+| Tipo de operación | Instrucciones ARC |
+| --- | --- |
+| Operaciones aritméticas | `add`, `addcc`, `subcc` |
+| Operaciones lógicas | `and`, `or`, `nor`, `andcc` |
+| Comparaciones | `subcc`, `andcc` |
+| Control de flujo | `ba`, `be`, `bne` |
+| Llamadas a procedimientos | `call`, `jmpl` |
+| Movimiento de datos | `ld`, `st` |
+| Administración del stack | Modificación de `%r14` |
+
+> [!IMPORTANT] Idea fundamental
+> El mapeo de acciones es la etapa en la cual el compilador decide cómo implementar las sentencias de alto nivel utilizando las instrucciones, los registros y los modos de direccionamiento disponibles en el procesador.
+>
+> El compilador debe generar código correcto e intentar aprovechar los registros para reducir los accesos a memoria.
 
 
 ![[Pasted image 20261207211151.png]]
