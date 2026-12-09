@@ -3078,6 +3078,85 @@ Es una unidad de hardware encargada de traducir direcciones virtuales a direccio
 
 ![[Pasted image 20261208025620.png]]
 
+# Relocalización en Tiempo de Ejecución
+
+La relocalización es un mecanismo que permite ubicar un programa en una posición de memoria diferente de aquella para la cual fue generado originalmente.
+
+El objetivo es que cada aplicación tenga asignado su propio espacio de memoria física, evitando conflictos con otras aplicaciones.
+
+## ¿Cómo funciona?
+
+Cuando se quiere ejecutar un programa, el sistema operativo (OS), mediante el loader:
+
+1. Determina en qué espacio de memoria puede ubicar la aplicación.
+2. Calcula las nuevas direcciones de los símbolos relocalizables.
+3. Modifica las referencias a memoria que necesitan ajustarse.
+4. Carga la versión modificada del ejecutable en memoria.
+
+El archivo ejecutable original almacenado en disco no necesita modificarse.
+
+## Ejemplo de la diapositiva
+
+Supongamos que un ejecutable tiene una etiqueta cuya dirección original es:
+
+```text
+label1: 0x00000000
+```
+
+El sistema operativo decide cargar el programa a partir de la dirección `0x80000000`.
+
+Entonces, la nueva dirección de la etiqueta será:
+
+```text
+label1: 0x80000000
+```
+
+Si existieran otras etiquetas, también se ajustarían:
+
+| Símbolo | Dirección original | Nueva dirección |
+| --- | --- | --- |
+| label1 | 0x00000000 | 0x80000000 |
+| label2 | 0x00000004 | 0x80000004 |
+| label3 | 0x00000008 | 0x80000008 |
+
+Todas las etiquetas relocalizables conservan su distancia relativa, pero cambia su ubicación en memoria.
+
+```mermaid
+flowchart LR
+    A[Ejecutable original] --> B[OS / Loader]
+    B --> C[Ajuste de direcciones]
+    C --> D[Programa cargado en RAM]
+```
+
+## Memoria dinámica
+
+Si durante la ejecución una aplicación necesita más memoria, por ejemplo, mediante:
+
+```c
+int *vector = malloc(100 * sizeof(int));
+```
+
+El sistema debe garantizar que la memoria asignada no entre en conflicto con la memoria de otras aplicaciones.
+
+El sistema operativo interviene cuando el administrador de memoria de la aplicación necesita obtener más espacio.
+
+No necesariamente interviene en cada llamada a `malloc`, ya que esta puede utilizar memoria previamente reservada.
+
+## Características
+
+- Las aplicaciones utilizan direcciones físicas.
+- Existe un único espacio de direcciones compartido.
+- La relocalización se realiza mediante software.
+- No requiere una MMU para realizar estos ajustes.
+- Cada aplicación tiene asignado un espacio de memoria.
+- La relocalización por sí sola no garantiza la protección de memoria entre aplicaciones.
+
+> [!NOTE]
+> Aunque la diapositiva denomina al mecanismo "Relocalización en Tiempo de Ejecución", la modificación inicial del ejecutable se realiza en tiempo de carga. Durante la ejecución también puede ser necesario administrar nuevas solicitudes de memoria.
+
+> [!IMPORTANT]
+> A diferencia de la paginación, en este mecanismo se modifican las referencias a direcciones del programa para que apunten a su nueva ubicación física, en lugar de traducir direcciones virtuales mediante una MMU.
+
 ![[Pasted image 20261208030007.png]]
 
 ![[Pasted image 20261208030220.png]]
@@ -3087,6 +3166,456 @@ Es una unidad de hardware encargada de traducir direcciones virtuales a direccio
 ![[Pasted image 20261208030916.png]]
 
 ![[Pasted image 20261208031931.png]]
+
+# Paginación de Memoria
+
+La **paginación** es un mecanismo de administración de memoria que permite ejecutar múltiples aplicaciones sin que sus direcciones de memoria entren en conflicto.
+
+A diferencia de la relocalización mediante software, no es necesario modificar las direcciones del ejecutable simplemente porque el programa se ubique en otra posición de la memoria física.
+
+Cada aplicación trabaja con su propio espacio de **direcciones virtuales**, que son traducidas a direcciones físicas mediante la **MMU (Memory Management Unit)**.
+
+---
+
+## 1. Convención de direcciones
+
+La memoria se divide en bloques de tamaño fijo:
+
+- **Página:** bloque de memoria virtual.
+- **Frame (marco de página):** bloque de memoria física.
+
+Las páginas y los frames tienen el mismo tamaño.
+
+Una dirección virtual de N bits se divide en dos campos:
+
+```text
+          Dirección virtual de N bits
+
+ N-1                    M  M-1              0
+┌─────────────────────────┬──────────────────┐
+│           VPN           │      Offset      │
+└─────────────────────────┴──────────────────┘
+         N-M bits               M bits
+```
+
+### VPN (Virtual Page Number)
+
+Es el número de página virtual.
+
+Permite identificar a qué página pertenece una dirección de memoria.
+
+### Offset (desplazamiento)
+
+Indica la posición exacta dentro de una página.
+
+También se denomina **parte intacta**, porque no se modifica durante la traducción de una dirección virtual a una dirección física.
+
+> [!NOTE]
+> El VPN indica en qué página se encuentra el dato, mientras que el offset indica en qué posición dentro de esa página se encuentra.
+
+Por ejemplo, si cada página tiene 4096 bytes:
+
+```text
+Página 0: direcciones 0 a 4095
+Página 1: direcciones 4096 a 8191
+Página 2: direcciones 8192 a 12287
+```
+
+Si queremos acceder a la dirección virtual 4100:
+
+```text
+VPN = 1
+Offset = 4
+```
+
+Estamos accediendo al byte ubicado en el desplazamiento 4 de la página virtual 1.
+
+---
+
+## 2. Tabla de páginas
+
+La **tabla de páginas** es una estructura que contiene la correspondencia entre las páginas virtuales de una aplicación y los frames de la memoria física.
+
+Características:
+
+- Se almacena en memoria principal (RAM).
+- Es administrada por el sistema operativo.
+- Cada contexto de aplicación posee su propia tabla de páginas.
+- Permite traducir direcciones virtuales a direcciones físicas.
+- Permite controlar los permisos de acceso a memoria.
+
+### Ejemplo con dos aplicaciones
+
+Supongamos que tenemos dos aplicaciones que utilizan las mismas páginas virtuales.
+
+Tabla de páginas de la aplicación 1:
+
+| Página virtual | Frame físico |
+|---|---|
+| P0 | F1 |
+| P2 | F4 |
+
+Tabla de páginas de la aplicación 2:
+
+| Página virtual | Frame físico |
+|---|---|
+| P1 | F3 |
+| P3 | F6 |
+
+```mermaid
+flowchart LR
+    subgraph APP1["Aplicación 1"]
+        A0["Página 0"]
+        A2["Página 2"]
+    end
+
+    subgraph RAM["Memoria física"]
+        F0["Frame 0"]
+        F1["Frame 1"]
+        F2["Frame 2"]
+        F3["Frame 3"]
+        F4["Frame 4"]
+        F5["Frame 5"]
+        F6["Frame 6"]
+        F7["Frame 7"]
+    end
+
+    subgraph APP2["Aplicación 2"]
+        B1["Página 1"]
+        B3["Página 3"]
+    end
+
+    A0 --> F1
+    A2 --> F4
+    B1 --> F3
+    B3 --> F6
+
+    style A0 fill:#f4cccc,color:#000
+    style A2 fill:#f4cccc,color:#000
+    style F1 fill:#f4cccc,color:#000
+    style F4 fill:#f4cccc,color:#000
+    style B1 fill:#c9daf8,color:#000
+    style B3 fill:#c9daf8,color:#000
+    style F3 fill:#c9daf8,color:#000
+    style F6 fill:#c9daf8,color:#000
+```
+
+Las páginas virtuales no necesitan estar almacenadas de manera contigua en la memoria física.
+
+Por ejemplo, las páginas de una aplicación pueden estar distribuidas entre distintos frames de la RAM.
+
+Además, dos aplicaciones pueden utilizar exactamente la misma dirección virtual y acceder a diferentes direcciones físicas, ya que poseen distintas tablas de páginas.
+
+> [!IMPORTANT]
+> Cada aplicación tiene su propio espacio de direcciones virtuales, pero la memoria física es compartida entre las aplicaciones.
+
+---
+
+## 3. Paginación en un modelo de 32 bits
+
+En el modelo de las diapositivas, una dirección virtual tiene 32 bits y se divide de la siguiente manera:
+
+- VPN: 20 bits.
+- Offset: 12 bits.
+
+```text
+             Dirección virtual de 32 bits
+
+31                       12 11               0
+┌──────────────────────────┬──────────────────┐
+│           VPN            │      Offset      │
+│         20 bits          │      12 bits     │
+└──────────────────────────┴──────────────────┘
+```
+
+### Cantidad de páginas virtuales
+
+Como el VPN tiene 20 bits, podemos representar:
+
+```text
+2^20 = 1.048.576 páginas virtuales
+```
+
+Por lo tanto, existen aproximadamente un millón de páginas virtuales posibles por aplicación.
+
+### Tamaño de una página
+
+Como el offset tiene 12 bits, podemos representar:
+
+```text
+2^12 = 4096 posiciones
+```
+
+Cada posición corresponde a un byte.
+
+Por lo tanto:
+
+```text
+Tamaño de página = 4096 bytes = 4 KiB
+```
+
+El offset puede tomar valores entre 0 y 4095.
+
+### Tamaño de la tabla de páginas
+
+Si cada entrada de la tabla de páginas ocupa 4 bytes y utilizamos una tabla de un solo nivel con una entrada por cada VPN:
+
+```text
+Cantidad de entradas = 2^20
+Tamaño de cada entrada = 4 bytes
+
+Tamaño total = 2^20 * 4
+Tamaño total = 4.194.304 bytes
+Tamaño total = 4 MiB
+```
+
+Cada aplicación necesitaría una tabla de páginas de 4 MiB bajo este modelo.
+
+### Tamaño del espacio de direcciones virtuales
+
+Como las direcciones tienen 32 bits:
+
+```text
+2^32 = 4.294.967.296 bytes = 4 GiB
+```
+
+También podemos calcularlo multiplicando la cantidad de páginas por el tamaño de cada página:
+
+```text
+Cantidad de páginas = 2^20
+Tamaño de página = 2^12 bytes
+
+Espacio virtual = 2^20 * 2^12
+Espacio virtual = 2^32 bytes
+Espacio virtual = 4 GiB
+```
+
+Esto no significa que cada aplicación tenga necesariamente 4 GiB de RAM física asignada, sino que dispone de un espacio de direcciones virtuales de ese tamaño.
+
+### Resumen
+
+| Característica | Valor |
+|---|---|
+| Dirección virtual | 32 bits |
+| VPN | 20 bits |
+| Offset | 12 bits |
+| Cantidad de páginas virtuales | 1.048.576 |
+| Tamaño de página | 4 KiB |
+| Tamaño de una entrada | 4 bytes |
+| Tamaño de tabla de un nivel | 4 MiB |
+| Espacio virtual | 4 GiB |
+
+> [!NOTE]
+> Se utilizan KiB, MiB y GiB porque estamos trabajando con potencias de 2.
+
+---
+
+## 4. Traducción de direcciones virtuales a físicas
+
+Para realizar la traducción aparecen tres conceptos fundamentales:
+
+### VPN (Virtual Page Number)
+
+Número de página virtual.
+
+Se utiliza para identificar la entrada correspondiente en la tabla de páginas.
+
+### PFN (Physical Frame Number)
+
+Número de frame físico.
+
+Es el valor que se obtiene de la tabla de páginas y que reemplaza al VPN para formar la dirección física.
+
+### Offset
+
+Desplazamiento dentro de la página.
+
+No se modifica durante la traducción.
+
+```text
+Dirección virtual
+┌──────────────────┬──────────────┐
+│       VPN        │    Offset    │
+└────────┬─────────┴──────┬───────┘
+         │                │
+         ▼                │
+  Tabla de páginas        │
+         │                │
+         ▼                ▼
+┌──────────────────┬──────────────┐
+│       PFN        │    Offset    │
+└──────────────────┴──────────────┘
+Dirección física
+```
+
+La MMU realiza esta traducción utilizando la tabla de páginas administrada por el sistema operativo.
+
+### Ejemplo de traducción
+
+Supongamos que tenemos la siguiente dirección virtual:
+
+```text
+VPN = 2
+Offset = 100
+```
+
+Y la tabla de páginas indica:
+
+```text
+Página virtual 2 → Frame físico 5
+```
+
+Entonces:
+
+```text
+Dirección virtual:
+VPN = 2
+Offset = 100
+
+Dirección física:
+PFN = 5
+Offset = 100
+```
+
+Si cada página tiene 4096 bytes:
+
+```text
+Dirección virtual = 2 * 4096 + 100
+Dirección virtual = 8292
+
+Dirección física = 5 * 4096 + 100
+Dirección física = 20580
+```
+
+La aplicación cree que está accediendo a la dirección 8292, pero realmente está accediendo a la dirección física 20580.
+
+> [!IMPORTANT]
+> Durante la traducción solamente se reemplaza el VPN por el PFN. El offset permanece intacto.
+
+---
+
+## 5. Características de una entrada de la tabla de páginas
+
+Cada entrada de la tabla de páginas no solamente contiene información sobre el frame físico correspondiente, sino también información sobre el estado y los permisos de la página.
+
+Esta información se representa mediante **flags**.
+
+### P — Present
+
+Indica si la página posee una traducción presente y válida hacia la memoria física.
+
+```text
+P = 0 → Página no presente.
+P = 1 → Página presente.
+```
+
+Si una aplicación intenta acceder a una página no presente, se produce una excepción denominada **Page Fault**.
+
+El sistema operativo deberá determinar si corresponde cargar o asignar la página, o si el acceso es inválido.
+
+### W — Write/Read
+
+Indica si la página permite escritura.
+
+```text
+W = 0 → Solo lectura.
+W = 1 → Lectura y escritura.
+```
+
+Por ejemplo, una página que contiene instrucciones del programa puede protegerse contra modificaciones.
+
+### U — User
+
+Indica si la página puede ser accedida desde el modo usuario o solamente desde el modo supervisor/kernel.
+
+```text
+U = 0 → Acceso reservado al kernel.
+U = 1 → Acceso permitido desde modo usuario.
+```
+
+Esto permite proteger regiones de memoria del sistema operativo para que las aplicaciones no puedan acceder a ellas directamente.
+
+### A — Accessed
+
+Indica si la página fue accedida.
+
+```text
+A = 0 → No fue accedida desde que se limpió el flag.
+A = 1 → Fue accedida.
+```
+
+Se activa cuando se realiza un acceso a la página, ya sea de lectura o escritura.
+
+El sistema operativo puede utilizar esta información para determinar qué páginas están siendo utilizadas.
+
+### D — Dirty
+
+Indica si el contenido de la página fue modificado.
+
+```text
+D = 0 → No fue modificada desde que se limpió el flag.
+D = 1 → Fue modificada.
+```
+
+Se activa cuando se realiza una escritura sobre la página.
+
+Es útil para determinar si es necesario guardar el contenido modificado antes de reemplazar una página de la memoria física, cuando corresponda.
+
+### Resumen de flags
+
+| Flag | Nombre | Función |
+|---|---|---|
+| P | Present | Indica si la página está presente |
+| W | Write/Read | Controla el permiso de escritura |
+| U | User | Controla el acceso desde modo usuario |
+| A | Accessed | Indica si la página fue accedida |
+| D | Dirty | Indica si la página fue modificada |
+
+> [!NOTE]
+> Una lectura activa el flag A, mientras que una escritura activa tanto A como D, suponiendo que el acceso está permitido.
+
+---
+
+## 6. Funcionamiento general de la paginación
+
+```mermaid
+flowchart TD
+    A["CPU genera dirección virtual"]
+    B["Separar VPN y Offset"]
+    C["Consultar tabla de páginas"]
+    D{"¿Página presente?"}
+    E{"¿Acceso permitido?"}
+    F["Obtener PFN"]
+    G["Combinar PFN con Offset"]
+    H["Dirección física"]
+    I["Acceder a memoria física"]
+    J["Page Fault"]
+    K["Excepción de protección"]
+
+    A --> B
+    B --> C
+    C --> D
+    D -->|Sí| E
+    D -->|No| J
+    E -->|Sí| F
+    E -->|No| K
+    F --> G
+    G --> H
+    H --> I
+```
+
+El procesador genera una dirección virtual al ejecutar una instrucción que accede a memoria.
+
+La MMU utiliza el VPN para obtener el PFN correspondiente, verifica los permisos de acceso y construye la dirección física manteniendo el offset original.
+
+La aplicación no necesita conocer en qué posición de la memoria física se encuentran sus datos.
+
+> [!IMPORTANT] Concepto fundamental
+> El sistema operativo administra las tablas de páginas, mientras que la MMU se encarga de realizar la traducción de direcciones y controlar los permisos mediante hardware.
+>
+> Gracias a esto, múltiples aplicaciones pueden trabajar con las mismas direcciones virtuales sin generar conflictos en la memoria física.
+
+
 
 ![[Pasted image 20261208032627.png]]
 
