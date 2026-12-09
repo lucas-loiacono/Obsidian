@@ -431,6 +431,145 @@ gcc main.c -o programa
 
 ![[Pasted image 20261207205247.png]]
 
+# Tipos de compiladores
+
+Los compiladores pueden clasificarse según la forma en que procesan el código fuente y la arquitectura para la cual generan código.
+
+## 1. Compilador de una sola pasada
+
+Realiza el proceso de compilación mediante un único recorrido del código fuente.
+
+A medida que lee el programa, analiza las instrucciones y genera el código correspondiente.
+
+```mermaid
+flowchart LR
+    A[Código fuente] --> B[Una pasada]
+    B --> C[Código generado]
+```
+
+**Características:**
+
+- Menor tiempo de compilación, generalmente.
+- Menor complejidad.
+- Menos posibilidades de realizar optimizaciones globales.
+- Dispone de menos información sobre las partes del programa que todavía no procesó.
+
+---
+
+## 2. Compilador de múltiples pasadas
+
+Realiza varios recorridos o etapas de procesamiento sobre el programa o sus representaciones intermedias.
+
+Cada pasada puede tener un objetivo diferente.
+
+Por ejemplo:
+
+```mermaid
+flowchart TD
+    A[Código fuente] --> B[Primera pasada: análisis]
+    B --> C[Segunda pasada: optimización]
+    C --> D[Tercera pasada: generación de código]
+    D --> E[Código generado]
+```
+
+**Características:**
+
+- Permite realizar análisis más complejos.
+- Tiene mayores posibilidades de optimización.
+- Puede requerir más tiempo de compilación.
+- Puede aprovechar información obtenida en las pasadas anteriores.
+
+> [!IMPORTANT]
+> La diferencia principal es que el compilador de una sola pasada procesa el código fuente en un único recorrido, mientras que el de múltiples pasadas realiza varios recorridos o etapas.
+
+---
+
+## 3. Compilador incremental
+
+Permite compilar pequeñas partes del programa sin necesidad de volver a compilarlo completamente.
+
+Según la diapositiva, puede generar código instrucción por instrucción a medida que el usuario introduce código, facilitando el trabajo en entornos interactivos y de depuración.
+
+Por ejemplo, supongamos que tenemos tres módulos:
+
+```text
+Módulo A
+Módulo B
+Módulo C
+```
+
+Si modificamos únicamente el módulo B, el compilador puede volver a procesar ese módulo y las partes que dependan de él, reutilizando los resultados anteriores.
+
+```mermaid
+flowchart TD
+    A[Programa compilado] --> B[Modificación del módulo B]
+    B --> C[Recompilar partes afectadas]
+    C --> D[Programa actualizado]
+```
+
+**Características:**
+
+- Evita repetir trabajo de compilación.
+- Reduce los tiempos de recompilación.
+- Resulta útil en entornos de desarrollo interactivos.
+- Permite aprovechar resultados de compilaciones anteriores.
+
+> [!NOTE]
+> En términos generales, la compilación incremental no necesariamente ocurre cada vez que se pulsa una tecla. Su característica fundamental es reutilizar el trabajo anterior.
+>
+> Tampoco debe confundirse con un intérprete, que ejecuta el programa sin requerir necesariamente una compilación completa previa.
+
+---
+
+## 4. Cross-compiler — Compilador cruzado
+
+Es un compilador que se ejecuta en una máquina, pero genera código destinado a otra arquitectura.
+
+Se distinguen dos conceptos:
+
+- **Host:** máquina donde se ejecuta el compilador.
+- **Target:** máquina para la cual se genera el código.
+
+### Ejemplo
+
+Tenemos una computadora con un procesador x86-64 y queremos desarrollar un programa para un procesador ARM.
+
+```mermaid
+flowchart TD
+    A[Código fuente en C] --> B[Cross-compiler ejecutado en x86-64]
+    B --> C[Código generado para ARM]
+    C --> D[Procesador ARM]
+```
+
+Aunque la compilación se realiza en una computadora x86-64, las instrucciones generadas pertenecen a la arquitectura ARM.
+
+También podríamos tener un compilador que se ejecute en nuestra computadora y genere código Assembly para ARC.
+
+**Usos habituales:**
+
+- Sistemas embebidos.
+- Microcontroladores.
+- Dispositivos móviles.
+- Desarrollo de software para otras arquitecturas.
+
+> [!IMPORTANT]
+> La arquitectura donde se ejecuta el compilador no tiene por qué coincidir con la arquitectura donde se ejecutará el programa generado.
+
+---
+
+## Resumen
+
+| Tipo de compilador | Característica principal |
+| --- | --- |
+| Una sola pasada | Procesa el código fuente en un único recorrido. |
+| Múltiples pasadas | Realiza varios recorridos o etapas de procesamiento. |
+| Incremental | Reutiliza resultados anteriores y procesa las partes afectadas. |
+| Cross-compiler | Genera código para una arquitectura diferente. |
+
+> [!NOTE]
+> Estas clasificaciones no son excluyentes. Un compilador puede ser de múltiples pasadas, incremental y, al mismo tiempo, un compilador cruzado.
+
+
 ![[Pasted image 20261207205410.png]]
 
 ![[Pasted image 20261207205449.png]]
