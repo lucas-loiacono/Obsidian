@@ -2218,9 +2218,863 @@ M[2092]   = 20
 
 ![[Pasted image 20261208013201.png]]
 
+# Archivos creados por el ensamblador
+
+Durante la segunda pasada del ensamblado se generan dos archivos:
+
+- Archivo de texto (listado).
+- Archivo con código objeto.
+
+## Archivo de texto (listado)
+
+Es un archivo legible por el programador que permite visualizar el resultado del ensamblado.
+
+Contiene:
+
+- Dirección de memoria de cada instrucción o dato.
+- Instrucciones originales en Assembler.
+- Código de máquina correspondiente.
+- Tabla de símbolos.
+
+Por ejemplo:
+
+| Dirección | Instrucción | Código de máquina (hexadecimal) |
+| --- | --- | --- |
+| 2048 | ld [length], %r1 | 0xC200282C |
+| 2052 | ld [address], %r2 | 0xC4002830 |
+
+Este archivo sirve para analizar el programa, verificar direcciones y detectar errores.
+
+## Archivo con código objeto
+
+Es el archivo que contiene el código de máquina generado por el ensamblador, junto con información adicional necesaria para vincularlo con otros módulos.
+
+Puede contener:
+
+- Instrucciones en código de máquina.
+- Datos del programa.
+- Encabezado con información del archivo.
+- Dirección de entrada, cuando corresponde.
+- Referencias a librerías externas.
+- Tabla de símbolos.
+- Información de relocalización.
+
+A diferencia del listado, está pensado principalmente para ser utilizado por otras herramientas, como el linker.
+
+> [!IMPORTANT]
+> El archivo objeto contiene código de máquina, pero no necesariamente está listo para ejecutarse.
+
+## ¿Puede existir un ensamblador de una sola pasada?
+
+Sí, pero aparece un problema cuando se utiliza una etiqueta antes de declararla.
+
+Por ejemplo:
+
+```asm
+ba fin
+
+fin: ba fin
+```
+
+Cuando el ensamblador encuentra `ba fin`, todavía no conoce la dirección de `fin`.
+
+Un ensamblador sencillo de una sola pasada podría exigir que los símbolos se definan antes de utilizarlos.
+
+También existen ensambladores de una sola pasada que registran las referencias pendientes y las corrigen posteriormente.
+
+El ensamblador de dos pasadas resuelve este problema naturalmente:
+
+- Primera pasada: determina las direcciones.
+- Segunda pasada: genera el código de máquina.
+
+---
+
+# Localización del programa en memoria
+
+En los ejercicios de ARC se utiliza:
+
+```asm
+.org 2048
+```
+
+Esto permite establecer la dirección de origen del programa.
+
+Sin embargo, en un sistema real generalmente no se conoce de antemano la dirección definitiva en la que se cargará un programa.
+
+Esto ocurre porque:
+
+- Pueden existir varios programas ejecutándose simultáneamente.
+- La memoria es compartida entre distintos procesos.
+- Un programa puede estar compuesto por varios módulos ensamblados independientemente.
+- Los módulos podrían tener direcciones de origen que se superponen.
+
+## Problema de las direcciones fijas
+
+Supongamos que tenemos dos módulos:
+
+```text
+Módulo 1:
+    .org 2048
+
+Módulo 2:
+    .org 2048
+```
+
+Ambos fueron ensamblados considerando la misma dirección de origen.
+
+Si se cargaran directamente en esas direcciones, ocuparían el mismo espacio de memoria.
+
+Para solucionar este problema se utiliza el **código relocalizable**.
+
+---
+
+# Código relocalizable
+
+Es código que puede ubicarse en diferentes posiciones de memoria, ajustando las referencias a direcciones que lo necesiten.
+
+Por ejemplo, supongamos que un módulo fue ensamblado con las siguientes direcciones:
+
+```text
+Origen: 2048
+
+main: 2048
+x:    2064
+y:    2068
+```
+
+Si posteriormente se decide ubicarlo a partir de la dirección 3000:
+
+```text
+Desplazamiento = 3000 - 2048
+Desplazamiento = 952
+```
+
+Las nuevas direcciones serán:
+
+```text
+main: 2048 + 952 = 3000
+x:    2064 + 952 = 3016
+y:    2068 + 952 = 3020
+```
+
+El código debe ajustarse para que las referencias que dependan de esas direcciones utilicen las nuevas ubicaciones.
+
+## Responsabilidad del ensamblador
+
+El ensamblador debe:
+
+- Determinar qué símbolos son relocalizables.
+- Determinar qué símbolos son absolutos.
+- Registrar esta información en el archivo objeto.
+- Identificar qué partes del código necesitan modificarse si cambia su ubicación.
+
+Esta información será utilizada posteriormente por el linker o el loader.
+
+---
+
+# El Linker (Vinculador)
+
+El **linker** es el programa encargado de combinar dos o más módulos que fueron ensamblados o compilados separadamente.
+
+Los módulos pueden provenir de:
+
+- Archivos de la aplicación.
+- Librerías del ambiente de desarrollo.
+- Librerías o componentes del sistema operativo.
+
+```mermaid
+flowchart TD
+    A[Modulo 1] --> D[Linker]
+    B[Modulo 2] --> D
+    C[Librerias] --> D
+    D --> E[Archivo ejecutable]
+```
+
+## Funciones del linker
+
+### 1. Resolver referencias externas
+
+Permite que un módulo utilice funciones o variables definidas en otro módulo.
+
+Por ejemplo, una función llamada desde un archivo que está implementada en otro archivo.
+
+### 2. Relocalizar los módulos
+
+Organiza los módulos en el espacio de direcciones del programa y ajusta las referencias necesarias según sus nuevas ubicaciones.
+
+De esta manera, evita que los módulos se superpongan.
+
+### 3. Establecer el punto de entrada
+
+Define la dirección desde la cual debe comenzar la ejecución del programa.
+
+En el modelo simplificado de ARC puede ser `main`.
+
+En sistemas reales, el punto de entrada puede ser una rutina de inicialización que posteriormente llama a `main`.
+
+> [!NOTE]
+> En una de las diapositivas se atribuye al ensamblador la combinación de módulos. En realidad, esta es una responsabilidad del linker.
+
+---
+
+# Referencias externas
+
+Un programa puede estar dividido en varios módulos independientes.
+
+Dentro de cada módulo pueden existir:
+
+- Símbolos locales.
+- Símbolos globales.
+- Referencias a símbolos externos.
+
+## Símbolos locales
+
+Son símbolos definidos dentro de un módulo que no se exportan para ser utilizados por otros módulos.
+
+Por ejemplo:
+
+```asm
+x: 105
+y: 92
+```
+
+## Símbolos globales
+
+Son símbolos definidos dentro de un módulo que pueden ser utilizados desde otros módulos.
+
+Se declaran mediante:
+
+```asm
+.global sub
+```
+
+Esto indica que el símbolo `sub` está disponible para otros módulos.
+
+## Símbolos externos
+
+Son símbolos utilizados dentro de un módulo, pero definidos en otro.
+
+Se declaran mediante:
+
+```asm
+.extern sub
+```
+
+Esto indica que la definición de `sub` se encuentra en otro módulo.
+
+## Ejemplo
+
+### Módulo principal
+
+```asm
+.begin
+.org 2048
+
+.extern sub
+
+main:
+    ld [x], %r2
+    ld [y], %r3
+    call sub
+
+fin:
+    ba fin
+
+x: 105
+y: 92
+
+.end
+```
+
+### Módulo de subrutinas
+
+```asm
+.begin
+
+ONE .equ 1
+
+.org 2048
+.global sub
+
+sub:
+    orncc %r3, %r0, %r3
+    addcc %r3, ONE, %r3
+    jmpl %r15 + 4, %r0
+
+.end
+```
+
+Este ejemplo está adaptado de la diapositiva, utilizando un salto a `fin` en el programa principal.
+
+Cuando se ensambla el módulo principal, el ensamblador sabe que `sub` existe en otro módulo, pero todavía no conoce su dirección definitiva.
+
+### Tabla de símbolos del módulo principal
+
+| Símbolo | Valor | Tipo |
+| --- | --- | --- |
+| sub | Pendiente | Externo |
+| main | 2048 | Local |
+| x | 2064 | Local |
+| y | 2068 | Local |
+
+### Tabla de símbolos del módulo de subrutinas
+
+| Símbolo | Valor | Tipo |
+| --- | --- | --- |
+| ONE | 1 | Local |
+| sub | 2048 | Global |
+
+Posteriormente, el linker:
+
+1. Encuentra la definición global de `sub`.
+2. Determina su dirección definitiva.
+3. Resuelve la referencia externa del módulo principal.
+4. Ajusta la instrucción `call sub` para que salte a la dirección correcta.
+
+```mermaid
+flowchart LR
+    A["Modulo principal: .extern sub"]
+    B["Modulo de subrutinas: .global sub"]
+    A --> C[Linker]
+    B --> C
+    C --> D[Referencia resuelta]
+```
+
+> [!IMPORTANT]
+> `.global` permite que otros módulos utilicen un símbolo definido en el módulo actual.
+>
+> `.extern` indica que se utilizará un símbolo definido en otro módulo.
+
+---
+
+# Símbolos relocalizables y absolutos
+
+No todos los símbolos deben modificar su valor cuando se cambia la ubicación de un programa.
+
+## Símbolos relocalizables
+
+Son aquellos cuyo valor depende de la ubicación del módulo en memoria.
+
+Por ejemplo:
+
+```asm
+.org 2048
+
+x: 15
+y: 9
+```
+
+Inicialmente:
+
+```text
+x = 2048
+y = 2052
+```
+
+Si el módulo se traslada a la dirección 3000:
+
+```text
+x = 3000
+y = 3004
+```
+
+Sus direcciones cambian porque pertenecen al módulo que fue trasladado.
+
+## Símbolos absolutos (no relocalizables)
+
+Son aquellos cuyo valor no depende de la ubicación del módulo.
+
+Por ejemplo:
+
+```asm
+ONE .equ 1
+```
+
+El símbolo `ONE` siempre representa el valor 1, independientemente de dónde se cargue el programa.
+
+Otros ejemplos, en el modelo de las diapositivas, son:
+
+- Direcciones fijas de dispositivos de entrada/salida.
+- Direcciones fijas de rutinas del sistema.
+- Constantes numéricas.
+
+## Tabla de símbolos con información de relocalización
+
+| Símbolo | Valor | Relocalizable |
+| --- | --- | --- |
+| main | 2048 | Sí |
+| x | 2064 | Sí |
+| y | 2068 | Sí |
+| ONE | 1 | No |
+
+> [!IMPORTANT]
+> Relocalizar un símbolo significa modificar su dirección según la nueva ubicación del módulo, no modificar necesariamente el contenido almacenado en esa dirección.
+
+Además, no todas las instrucciones necesitan modificarse al relocalizar un módulo.
+
+Por ejemplo, un salto relativo entre dos instrucciones del mismo módulo puede conservar su desplazamiento, porque ambas instrucciones se trasladan la misma cantidad.
+
+---
+
+# Tipos de archivos objeto
+
+## Archivo objeto relocalizable
+
+Contiene código binario y datos en un formato que permite combinarlo con otros archivos objeto.
+
+Generalmente es generado por el ensamblador.
+
+Por ejemplo:
+
+```text
+main.o
+funciones.o
+```
+
+Normalmente todavía necesita pasar por el linker para formar un ejecutable.
+
+## Archivo objeto ejecutable
+
+Contiene código binario y datos organizados en un formato que permite cargar el programa en memoria y ejecutarlo.
+
+Es generado normalmente por el linker.
+
+Por ejemplo:
+
+```text
+programa.exe
+programa
+```
+
+Puede necesitar librerías compartidas para funcionar.
+
+## Archivo objeto compartido
+
+Contiene código y datos que pueden ser utilizados por diferentes programas mediante vinculación dinámica.
+
+Por ejemplo:
+
+```text
+Windows: biblioteca.dll
+Linux:   biblioteca.so
+```
+
+Permite utilizar librerías sin incorporar necesariamente todo su código dentro del ejecutable.
+
+## Comparación
+
+| Tipo | Función |
+| --- | --- |
+| Relocalizable | Combinarse con otros módulos |
+| Ejecutable | Cargarse en memoria y ejecutarse |
+| Compartido | Proporcionar código mediante vinculación dinámica |
+
+El formato de estos archivos depende del sistema y de la arquitectura para la cual fueron generados.
+
+---
+
+# Carga en memoria (Loader)
+
+El **loader**, o cargador, es el componente encargado de preparar un programa almacenado en disco para su ejecución en memoria principal.
+
+```mermaid
+flowchart LR
+    A[Ejecutable en disco] --> B[Loader]
+    B --> C[Programa en RAM]
+    C --> D[Ejecucion por la CPU]
+```
+
+Hasta este momento, el programa puede existir como un archivo ejecutable en el disco, pero todavía no está ejecutándose.
+
+## Funciones del loader
+
+- Preparar el espacio de memoria del proceso.
+- Cargar o mapear el código y los datos en memoria.
+- Realizar los ajustes de relocalización pendientes, cuando sean necesarios.
+- Cargar o vincular librerías, dependiendo del sistema.
+- Preparar el entorno inicial de ejecución.
+- Transferir el control al punto de entrada del programa.
+
+## ¿Por qué puede ser necesaria otra relocalización?
+
+Porque el linker puede organizar las direcciones de los módulos sin conocer necesariamente la dirección definitiva en la que se cargará el programa.
+
+Por ejemplo:
+
+```text
+Linker:
+    Organiza el programa y sus módulos.
+
+Loader:
+    Determina o utiliza la ubicación de carga
+    y realiza los ajustes pendientes.
+```
+
+En sistemas modernos, la memoria virtual también permite que distintos procesos utilicen las mismas direcciones virtuales sin ocupar necesariamente las mismas direcciones físicas.
+
+> [!IMPORTANT]
+> El linker prepara el ejecutable.
+>
+> El loader prepara el programa para que pueda ejecutarse.
+
+---
+
+# Linking & Loading
+
+Existen diferentes formas de vincular y cargar un programa, dependiendo del momento en que se realizan estas operaciones.
+
+## 1. Link-editor (Linker)
+
+Combina los módulos antes de ejecutar el programa y genera un archivo ejecutable que queda almacenado en disco.
+
+```mermaid
+flowchart TD
+    A[Modulo 1] --> C[Linker]
+    B[Modulo 2] --> C
+    C --> D[Ejecutable en disco]
+```
+
+El ejecutable puede utilizarse posteriormente sin tener que volver a vincular los mismos módulos.
+
+## 2. Relocating Loader
+
+Carga un programa en memoria y ajusta las direcciones que necesitan relocalizarse.
+
+```mermaid
+flowchart LR
+    A[Ejecutable en disco] --> B[Relocating Loader]
+    B --> C[Programa en RAM]
+```
+
+Su función característica es la relocalización en tiempo de carga.
+
+La diapositiva también menciona linking en tiempo de carga, aunque la resolución de referencias externas es la característica específica del linking loader.
+
+## 3. Linking Loader
+
+Realiza la vinculación en tiempo de carga.
+
+Además de cargar el programa:
+
+- Busca las librerías necesarias.
+- Resuelve referencias externas.
+- Relocaliza las direcciones correspondientes.
+- Prepara el programa para ejecutarse.
+
+```mermaid
+flowchart TD
+    A[Ejecutable] --> C[Linking Loader]
+    B[Libreria externa] --> C
+    C --> D[Programa en RAM]
+```
+
+A diferencia del linker tradicional, parte de la vinculación se realiza cuando el programa va a comenzar a ejecutarse.
+
+## 4. Linking Loader dinámico (Dynamic Linking)
+
+Permite vincular librerías dinámicamente.
+
+En particular, una librería o rutina puede cargarse o resolverse cuando el programa la necesita durante su ejecución.
+
+```mermaid
+flowchart LR
+    A[Programa en ejecucion] --> B[Necesita una rutina]
+    B --> C[Libreria dinamica]
+    C --> A
+```
+
+Por ejemplo, un programa puede utilizar una librería DLL sin incorporar todo el código de esa librería dentro de su ejecutable.
+
+Algunas librerías dinámicas se cargan al iniciar el programa y otras pueden cargarse posteriormente, durante la ejecución.
+
+## Comparación
+
+| Mecanismo | Momento | Función |
+| --- | --- | --- |
+| Link-editor | Antes de la carga | Combina módulos y genera un ejecutable |
+| Relocating loader | Tiempo de carga | Relocaliza y carga el programa |
+| Linking loader | Tiempo de carga | Vincula módulos, resuelve referencias y carga |
+| Dynamic linking | Tiempo de carga o ejecución | Vincula librerías dinámicamente |
+
+---
+
+# Resumen general del proceso
+
+```mermaid
+flowchart TD
+    A[Codigo fuente en C]
+    A -->|Compilador| B[Codigo Assembler]
+    B -->|Ensamblador| C[Archivos objeto]
+    C -->|Linker| D[Archivo ejecutable]
+    D -->|Loader| E[Programa en memoria]
+    E -->|Procesador| F[Programa en ejecucion]
+```
+
+| Componente | Función principal |
+| --- | --- |
+| Compilador | Traduce código de alto nivel a código de bajo nivel |
+| Ensamblador | Traduce Assembler a código de máquina y genera archivos objeto |
+| Linker | Combina módulos y resuelve referencias externas |
+| Loader | Carga y prepara el programa en memoria |
+| Procesador | Ejecuta las instrucciones de máquina |
+
+> [!SUMMARY]
+> El ensamblador genera el código objeto y registra qué direcciones son relocalizables.
+>
+> El linker combina los módulos, resuelve las referencias externas y ajusta las direcciones correspondientes.
+>
+> El loader prepara el programa en memoria y realiza los ajustes pendientes para que el procesador pueda comenzar a ejecutarlo.
+
 ![[Pasted image 20261208024639.png]]
 
+# Sistemas Mono-App vs Multi-App
+
+Durante la etapa de linking, el linker combina los diferentes módulos de una aplicación y resuelve los conflictos de direcciones de memoria **dentro de esa aplicación**.
+
+Sin embargo, esto no garantiza que no existan conflictos de memoria entre aplicaciones independientes.
+
+## Sistema Mono-Aplicación (Mono-App)
+
+Es un sistema en el que se ejecuta una única aplicación sobre el hardware.
+
+Como no existen otras aplicaciones ejecutándose simultáneamente, no hay conflictos de memoria entre aplicaciones.
+
+```text
+Memoria RAM
+┌─────────────────────┐
+│                     │
+│    Aplicación A     │
+│                     │
+├─────────────────────┤
+│    Espacio libre    │
+└─────────────────────┘
+```
+
+En este caso, resolver los conflictos entre los módulos de la propia aplicación puede ser suficiente.
+
+## Sistema Multi-Aplicación (Multi-App)
+
+Es un sistema que permite ejecutar varias aplicaciones independientes sobre el mismo hardware.
+
+Cada aplicación fue compilada, ensamblada y vinculada independientemente.
+
+Por lo tanto, dos aplicaciones podrían intentar utilizar las mismas direcciones de memoria.
+
+Por ejemplo:
+
+```text
+Aplicación A:
+    Variable x → Dirección 2048
+
+Aplicación B:
+    Variable y → Dirección 2048
+```
+
+Si ambas direcciones correspondieran a la misma posición de memoria física, una aplicación podría sobrescribir los datos de la otra.
+
+El linker no puede resolver este problema porque trabaja sobre cada aplicación independientemente.
+
+## Administración de memoria (Memory Management)
+
+Es el mecanismo encargado de administrar la memoria entre las diferentes aplicaciones.
+
+Sus principales funciones son:
+
+- Asignar espacios de memoria a cada aplicación.
+- Evitar conflictos de memoria entre aplicaciones.
+- Proteger la memoria de cada proceso.
+- Administrar la memoria disponible.
+
+```text
+Memoria RAM
+┌─────────────────────┐
+│    Aplicación A     │
+├─────────────────────┤
+│    Aplicación B     │
+├─────────────────────┤
+│    Aplicación C     │
+├─────────────────────┤
+│    Espacio libre    │
+└─────────────────────┘
+```
+
+En sistemas modernos, esto se realiza mediante mecanismos del sistema operativo y del hardware, como la memoria virtual.
+
+## Diferencia entre Linker y Memory Management
+
+| Linker | Memory Management |
+| --- | --- |
+| Trabaja dentro de una aplicación | Trabaja entre diferentes aplicaciones |
+| Combina módulos | Administra espacios de memoria |
+| Resuelve referencias y direcciones entre módulos | Evita conflictos de memoria entre procesos |
+| Actúa principalmente en tiempo de enlace | Actúa durante la carga y ejecución |
+
+> [!IMPORTANT]
+> El linker resuelve los conflictos de memoria **dentro de una aplicación**, mientras que la administración de memoria resuelve los conflictos **entre diferentes aplicaciones**.
+
 ![[Pasted image 20261208024949.png]]
+
+# Administración de la Memoria
+
+Existen diferentes mecanismos para administrar la memoria dependiendo de si el sistema ejecuta una única aplicación o varias aplicaciones independientes.
+
+La diapositiva presenta tres mecanismos:
+
+- Carga directa.
+- Relocalización.
+- Paginación.
+
+---
+
+## 1. Carga directa (Mono-Aplicación)
+
+El programa se carga directamente en las direcciones físicas de memoria para las cuales fue preparado.
+
+Por ejemplo, en ARC:
+
+```asm
+.org 2048
+```
+
+El programa se ubica a partir de la dirección física 2048.
+
+### Características
+
+- Utiliza direcciones físicas.
+- Existe un único espacio de direcciones.
+- No necesita remapear las direcciones.
+- No requiere hardware especial de administración de memoria.
+
+```text
+Dirección utilizada por el programa: 2048
+Dirección física en RAM:             2048
+```
+
+Actualmente se utiliza principalmente en microcontroladores, sistemas Bare Metal y algunos sistemas operativos de tiempo real (RTOS), como FreeRTOS o Zephyr.
+
+---
+
+## 2. Relocalización (Multi-Aplicación)
+
+Permite cargar varias aplicaciones independientes en diferentes posiciones de la memoria física.
+
+Como cada aplicación puede haber sido ensamblada considerando las mismas direcciones, el loader debe ajustar las referencias correspondientes para evitar conflictos.
+
+### Ejemplo
+
+Tenemos dos aplicaciones ensambladas con origen en 2048:
+
+```text
+Aplicación A: origen 2048
+Aplicación B: origen 2048
+```
+
+El Relocating Loader las ubica en diferentes espacios:
+
+```text
+Aplicación A: origen 2048
+Aplicación B: origen 4096
+```
+
+Para la aplicación B:
+
+```text
+Desplazamiento = 4096 - 2048
+Desplazamiento = 2048
+```
+
+Las referencias relocalizables de la aplicación B se ajustan según su nueva ubicación.
+
+### Características
+
+- Utiliza direcciones físicas.
+- Existe un único espacio de direcciones compartido.
+- El remapeo se realiza mediante software.
+- No requiere una MMU para realizar la relocalización.
+- Actualmente se utiliza en casos específicos.
+
+> [!NOTE]
+> Aunque la diapositiva lo denomina "relocalización en tiempo de ejecución", el mecanismo descrito mediante el Relocating Loader realiza los ajustes principalmente en tiempo de carga, antes de comenzar la ejecución.
+
+---
+
+## 3. Paginación (Multi-Aplicación)
+
+Es un mecanismo de administración de memoria utilizado por los sistemas operativos modernos.
+
+A diferencia de los mecanismos anteriores, las aplicaciones utilizan **direcciones virtuales**, en lugar de acceder directamente a las direcciones físicas de la RAM.
+
+Cada aplicación posee su propio espacio de direcciones virtuales.
+
+Esto permite que dos aplicaciones utilicen la misma dirección virtual sin generar conflictos.
+
+### Ejemplo
+
+```text
+Aplicación A:
+    Dirección virtual 2048
+
+Aplicación B:
+    Dirección virtual 2048
+```
+
+Aunque ambas utilizan la misma dirección virtual, pueden corresponder a diferentes direcciones físicas.
+
+```text
+Aplicación A: 2048 virtual → 8192 física
+Aplicación B: 2048 virtual → 16384 física
+```
+
+### Funcionamiento general
+
+La memoria virtual se divide en bloques llamados **páginas**, mientras que la memoria física se divide en bloques llamados **marcos de página (frames)**.
+
+El sistema operativo administra la correspondencia entre las páginas virtuales y los marcos físicos.
+
+La traducción de direcciones es realizada por un componente de hardware llamado **MMU**.
+
+```mermaid
+flowchart LR
+    A[Procesador] -->|Direccion virtual| B[MMU]
+    B -->|Direccion fisica| C[Memoria RAM]
+```
+
+### MMU (Memory Management Unit)
+
+Es una unidad de hardware encargada de traducir direcciones virtuales a direcciones físicas y controlar los permisos de acceso a memoria.
+
+- El sistema operativo administra las tablas de páginas.
+- La MMU realiza la traducción y verifica los permisos.
+
+### Características
+
+- Utiliza direcciones virtuales.
+- Cada aplicación tiene su propio espacio de direcciones.
+- La administración se realiza mediante software.
+- La traducción y protección se realizan mediante hardware.
+- Requiere una MMU en el modelo presentado.
+- Se utiliza en sistemas operativos modernos como Windows y Linux.
+
+---
+
+# Comparación de los mecanismos
+
+| Característica | Carga directa | Relocalización | Paginación |
+| --- | --- | --- | --- |
+| Paradigma | Mono-App | Multi-App | Multi-App |
+| Direcciones utilizadas | Físicas | Físicas | Virtuales |
+| Espacio de direcciones | Único | Único | Por aplicación |
+| Remapeo | No realiza | Software | Software + Hardware |
+| Hardware especial | No | No | MMU |
+| Actualidad | Microcontroladores | Casos específicos | Sistemas modernos |
+| Ejemplos | Bare Metal, FreeRTOS | OS/360, Zephyr + LLEXT | Windows, Linux |
+
+> [!SUMMARY]
+> **Carga directa:** el programa utiliza directamente las direcciones físicas para las que fue preparado.
+>
+> **Relocalización:** se modifican las referencias a direcciones para ubicar cada programa en un espacio diferente de la memoria física.
+>
+> **Paginación:** cada aplicación utiliza su propio espacio de direcciones virtuales y la MMU las traduce a direcciones físicas durante la ejecución.
 
 ![[Pasted image 20261208025620.png]]
 
