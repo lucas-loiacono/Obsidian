@@ -1965,9 +1965,236 @@ flowchart TD
 
 ![[Pasted image 20261207211947.png]]
 
+# Proceso de ensamblado
+
+El ensamblador transforma el código Assembly en código de máquina mediante tres etapas: **preproceso, primera pasada y segunda pasada**.
+
+## 1. Preproceso
+
+Se encarga de la expansión de las macros antes de comenzar el ensamblado.
+
+- Registra las definiciones de las macros.
+- Reemplaza cada llamada a una macro por las instrucciones que contiene, sustituyendo sus parámetros.
+
+Por ejemplo:
+
+```asm
+.macro incrementar reg
+    add reg, 1, reg
+.endmacro
+
+incrementar %r1
+```
+
+Después del preproceso queda:
+
+```asm
+add %r1, 1, %r1
+```
+
+Esto permite conocer la cantidad real de instrucciones que ocuparán espacio en memoria.
+
+## 2. Primera pasada
+
+El ensamblador realiza un primer recorrido del código para determinar la ubicación de las instrucciones y los datos.
+
+- Detecta los identificadores (etiquetas y constantes).
+- Calcula las direcciones de memoria.
+- Construye la tabla de símbolos.
+- Procesa las directivas que afectan la ubicación en memoria.
+
+Por ejemplo:
+
+```asm
+.org 2048
+
+main: ld [x], %r1
+      add %r1, 1, %r1
+x:    15
+```
+
+Como cada instrucción y cada palabra ocupan 4 bytes, se obtiene la siguiente tabla de símbolos:
+
+| Símbolo | Dirección |
+| --- | --- |
+| main | 2048 |
+| x | 2056 |
+
+En esta etapa se determina dónde se encuentra cada elemento, pero todavía no se genera el código de máquina definitivo.
+
+## 3. Segunda pasada
+
+El ensamblador vuelve a recorrer el código, utilizando la tabla de símbolos generada en la primera pasada.
+
+- Reemplaza los identificadores por sus direcciones o valores correspondientes.
+- Convierte cada instrucción a código de máquina.
+- Procesa completamente cada línea antes de avanzar a la siguiente.
+- Genera el código objeto y el listado de ensamblado.
+
+Siguiendo el ejemplo anterior:
+
+```asm
+ld [x], %r1
+```
+
+Como ya conoce la dirección de `x`, puede traducir la instrucción equivalente:
+
+```asm
+ld [2056], %r1
+```
+
+Y generar su código de máquina.
+
+## ¿Por qué se necesitan dos pasadas?
+
+Porque una instrucción puede utilizar una etiqueta que está definida más adelante en el código.
+
+En el ejemplo anterior, cuando el ensamblador encuentra `ld [x], %r1` por primera vez, todavía no conoce la dirección de `x`.
+
+La primera pasada permite conocer todas las direcciones y la segunda permite utilizarlas para generar el código de máquina.
+
+## Resumen
+
+```mermaid
+flowchart TD
+    A[Código Assembly] --> B[Preproceso]
+    B --> C[Expansión de macros]
+    C --> D[Primera pasada]
+    D --> E[Tabla de símbolos]
+    E --> F[Segunda pasada]
+    F --> G[Código objeto y listado]
+```
+
+> [!IMPORTANT]
+> - **Preproceso:** expande las macros.
+> - **Primera pasada:** determina las direcciones y construye la tabla de símbolos.
+> - **Segunda pasada:** utiliza la tabla de símbolos y genera el código de máquina.
+>
+> Las tres etapas ocurren en tiempo de ensamblado, no en tiempo de ejecución.
+
+
+
 ![[Pasted image 20261207212018.png]]
 
 ![[Pasted image 20261207212226.png]]
+
+# Creación de la tabla de símbolos
+
+La **tabla de símbolos** es una estructura que utiliza el ensamblador para asociar cada identificador del programa con su dirección de memoria o su valor constante.
+
+Se construye y se completa durante la **primera pasada del ensamblado**.
+
+## Funcionamiento
+
+El ensamblador recorre el código línea por línea:
+
+- Busca identificadores y los incorpora a la tabla de símbolos.
+- Si conoce su valor, lo asigna inmediatamente.
+- Si todavía no conoce su valor, lo deja pendiente.
+- Cuando encuentra la definición del identificador, completa su valor en la tabla.
+
+Por ejemplo:
+
+```asm
+.org 2048
+
+ld [length], %r1
+```
+
+Cuando encuentra esta instrucción, registra el símbolo `length`, pero todavía no conoce su dirección de memoria.
+
+Más adelante encuentra:
+
+```asm
+length: 20
+```
+
+En ese momento, conoce su dirección mediante el contador de posición y completa la tabla.
+
+## Contador de posición (Location Counter)
+
+Es un contador que utiliza el ensamblador para determinar en qué dirección de memoria se ubicará cada instrucción o dato.
+
+Funciona de manera análoga al PC, pero en **tiempo de ensamblado**.
+
+- Se inicializa en 0 al comenzar la primera pasada.
+- La directiva `.org` permite establecer su valor.
+- Se incrementa según el espacio ocupado por cada instrucción o dato.
+- En ARC, cada instrucción ocupa 4 bytes.
+
+Por ejemplo:
+
+```asm
+.org 2048
+
+ld [length], %r1
+ld [address], %r2
+andcc %r3, %r0, %r3
+
+loop: andcc %r1, %r1, %r0
+```
+
+El contador de posición evoluciona de la siguiente manera:
+
+| Dirección | Instrucción |
+| --- | --- |
+| 2048 | ld |
+| 2052 | ld |
+| 2056 | andcc |
+| 2060 | andcc (loop) |
+
+Por lo tanto, el ensamblador registra que `loop` corresponde a la dirección 2060.
+
+## Evolución de la tabla de símbolos
+
+Durante la primera pasada, la tabla puede estar incompleta:
+
+| Símbolo | Valor |
+| --- | --- |
+| a_start | 3000 |
+| length | Pendiente |
+| address | Pendiente |
+| loop | 2060 |
+| done | Pendiente |
+
+Al finalizar el recorrido, se completan los valores pendientes.
+
+Según el ejemplo de la diapositiva:
+
+| Símbolo | Valor |
+| --- | --- |
+| a_start | 3000 |
+| length | 2092 |
+| address | 2096 |
+| loop | 2060 |
+| done | 2088 |
+
+Es importante distinguir que:
+
+- `a_start` es una constante definida mediante `.equ`.
+- `length` y `address` representan direcciones de datos en memoria.
+- `loop` y `done` representan direcciones de instrucciones.
+
+Por ejemplo, `length` vale 2092 en la tabla de símbolos, aunque el contenido almacenado en esa dirección sea 20.
+
+```text
+length    = 2092
+M[2092]   = 20
+```
+
+## Diferencia entre el contador de posición y el PC
+
+| Contador de posición | Program Counter (PC) |
+| --- | --- |
+| Lo utiliza el ensamblador. | Lo utiliza el procesador. |
+| Tiempo de ensamblado. | Tiempo de ejecución. |
+| Determina dónde se ubica cada instrucción o dato. | Indica la dirección de la instrucción a ejecutar. |
+| Avanza según el espacio ocupado. | Avanza o cambia mediante saltos. |
+
+> [!IMPORTANT]
+> La tabla de símbolos se completa durante la primera pasada y se utiliza durante la segunda pasada para generar el código de máquina.
+>
+> El contador de posición permite determinar las direcciones sin necesidad de ejecutar el programa.
 
 ![[Pasted image 20261207212316.png]]
 
