@@ -43,3 +43,31 @@
 ![[Pasted image 20261208193236.png]]
 
 ![[Pasted image 20261208194008.png]]
+
+![[Pasted image 20261208231147.png]]
+
+![[Pasted image 20261208231158.png]]
+
+![[Pasted image 20261208231207.png]]
+
+![[Pasted image 20261208231218.png]]
+
+![[Pasted image 20261208231231.png]]
+
+![[Pasted image 20261208231243.png]]
+
+![[Pasted image 20261208231254.png]]
+
+![[Pasted image 20261208231308.png]]
+
+![[Pasted image 20261208231320.png]]
+
+![[Pasted image 20261208231339.png]]
+
+![[Pasted image 20261208231352.png]]
+
+![[Pasted image 20261208231404.png]]
+
+![[Pasted image 20261208231418.png]]
+
+![[Pasted image 20261208231428.png]]
