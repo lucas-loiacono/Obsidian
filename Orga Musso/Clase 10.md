@@ -1897,6 +1897,71 @@ flowchart TD
 >
 > El procesador no conoce las etiquetas, las macros ni las directivas. Solamente interpreta y ejecuta las instrucciones de máquina que encuentra en memoria.
 
+## Tiempo de ensamblado
+
+Es el momento en el que el **ensamblador traduce el código Assembly a código de máquina**, antes de que el programa se ejecute.
+
+Durante esta etapa:
+
+- Se procesan las directivas (`.org`, `.equ`, `.dwb`, etc.).
+- Se determinan las direcciones de memoria.
+- Se construye la tabla de símbolos.
+- Se resuelven expresiones con constantes conocidas.
+- Se expanden las macros.
+- Se genera el código de máquina.
+
+Por ejemplo:
+
+```asm
+valor .equ 10 + 5
+add %r1, valor, %r2
+```
+
+El ensamblador calcula `10 + 5` y genera el código de máquina correspondiente a:
+
+```asm
+add %r1, 15, %r2
+```
+
+Todavía no se realiza la suma entre el registro y el valor 15.
+
+## Tiempo de ejecución
+
+Es el momento en el que el **procesador ejecuta las instrucciones de máquina** previamente cargadas en memoria.
+
+Durante esta etapa:
+
+- Se buscan y decodifican instrucciones.
+- Se realizan operaciones aritméticas y lógicas.
+- Se modifican registros.
+- Se lee y escribe en memoria.
+- Se realizan saltos.
+- Se actualizan los flags cuando corresponde.
+
+Siguiendo el ejemplo anterior:
+
+```asm
+add %r1, 15, %r2
+```
+
+Si `%r1` contiene 20, la ALU realiza la operación:
+
+```text
+r2 = 20 + 15 = 35
+```
+
+## Diferencia principal
+
+- **Tiempo de ensamblado:** el ensamblador prepara y traduce las instrucciones.
+- **Tiempo de ejecución:** el procesador ejecuta las instrucciones y obtiene los resultados.
+
+```mermaid
+flowchart TD
+    A[Código Assembly] --> B[Ensamblado]
+    B --> C[Código de máquina]
+    C --> D[Carga en memoria]
+    D --> E[Ejecución por la CPU]
+```
 
 ![[Pasted image 20261207211947.png]]
 
