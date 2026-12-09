@@ -3404,3 +3404,686 @@ En definitiva, el programador indica **qué debe hacer el procesador** mediante 
 ![[Pasted image 20261207185325.png]]
 
 ![[Pasted image 20261207185342.png]]
+
+# ARC — Formato de la palabra de microcódigo
+
+Como vimos anteriormente, ARC utiliza una arquitectura microprogramada.
+
+Cada instrucción de Assembly se ejecuta mediante una o varias microinstrucciones almacenadas en el **Control Store (ROM)**.
+
+Cada microinstrucción ocupa **41 bits** y contiene los campos necesarios para controlar los componentes internos del procesador y determinar cuál será la próxima microinstrucción.
+
+---
+
+## 1. Estructura de una microinstrucción
+
+La palabra de microcódigo está dividida en diferentes campos:
+
+```text
+| A | AMUX | B | BMUX | C | CMUX | RD | WR | ALU | COND | JUMP ADDR |
+| 6 |   1  | 6 |   1  | 6 |   1  |  1 |  1 |  4  |   3  |    11     |
+```
+
+En total:
+
+```text
+6 + 1 + 6 + 1 + 6 + 1 + 1 + 1 + 4 + 3 + 11 = 41 bits
+```
+
+| Campo | Tamaño | Función |
+| --- | --- | --- |
+| A | 6 bits | Selección de registro para el bus A |
+| AMUX | 1 bit | Selección del origen del identificador del registro A |
+| B | 6 bits | Selección de registro para el bus B |
+| BMUX | 1 bit | Selección del origen del identificador del registro B |
+| C | 6 bits | Selección del registro destino |
+| CMUX | 1 bit | Selección del origen del identificador del registro C |
+| RD | 1 bit | Lectura de memoria |
+| WR | 1 bit | Escritura en memoria |
+| ALU | 4 bits | Operación que realiza la ALU |
+| COND | 3 bits | Condición para seleccionar la próxima microinstrucción |
+| JUMP ADDR | 11 bits | Dirección de salto dentro del Control Store |
+
+Podemos dividir estos campos en cuatro grupos:
+
+- Selección de registros: A, AMUX, B, BMUX, C y CMUX.
+- Acceso a memoria: RD y WR.
+- Operación aritmética o lógica: ALU.
+- Control del flujo del microcódigo: COND y JUMP ADDR.
+
+---
+
+## 2. Selección de registros — A, B y C
+
+Estos campos permiten seleccionar los registros que participan en una microinstrucción.
+
+- **A:** registro que coloca su contenido en el bus A.
+- **B:** registro que coloca su contenido en el bus B.
+- **C:** registro que recibe el contenido del bus C.
+
+Cada campo ocupa 6 bits porque la microarquitectura dispone de 38 registros internos.
+
+```text
+2^5 = 32 combinaciones → Insuficiente
+2^6 = 64 combinaciones → Suficiente
+```
+
+Los registros disponibles incluyen:
+
+```text
+0 a 31 → Registros de propósito general
+32     → PC
+33     → TEMP0
+34     → TEMP1
+35     → TEMP2
+36     → TEMP3
+37     → IR
+```
+
+El registro r0 puede utilizarse como fuente, pero no permite escritura.
+
+---
+
+## 3. Multiplexores — AMUX, BMUX y CMUX
+
+Estos multiplexores permiten seleccionar de dónde se obtiene el número del registro que debe utilizarse.
+
+Existen dos posibilidades:
+
+- Obtenerlo directamente de la microinstrucción almacenada en el MIR.
+- Obtenerlo de la instrucción de máquina almacenada en el IR.
+
+### AMUX
+
+| AMUX | Acción |
+| --- | --- |
+| 0 | Utiliza el campo A del MIR |
+| 1 | Utiliza el campo rs1 del IR |
+
+```mermaid
+flowchart TD
+    A["MIR - Campo A"] --> MUX[AMUX]
+    B["IR - Campo rs1"] --> MUX
+    MUX --> D[Decodificador A]
+    D --> R[Registro seleccionado]
+```
+
+### BMUX
+
+| BMUX | Acción |
+| --- | --- |
+| 0 | Utiliza el campo B del MIR |
+| 1 | Utiliza el campo rs2 del IR |
+
+### CMUX
+
+| CMUX | Acción |
+| --- | --- |
+| 0 | Utiliza el campo C del MIR |
+| 1 | Utiliza el campo rd del IR |
+
+### ¿Para qué sirve esto?
+
+Supongamos que tenemos las siguientes instrucciones:
+
+```asm
+add %r1, %r2, %r3
+add %r5, %r6, %r7
+```
+
+Ambas realizan una suma, pero utilizan registros diferentes.
+
+No sería conveniente tener un microcódigo diferente para cada combinación de registros.
+
+Por eso, podemos configurar:
+
+```text
+AMUX = 1
+BMUX = 1
+CMUX = 1
+```
+
+De esta manera, los registros se seleccionan directamente a partir de los campos de la instrucción almacenada en el IR.
+
+Para la primera instrucción:
+
+```text
+IR(rs1) = 1 → Bus A recibe r1
+IR(rs2) = 2 → Bus B recibe r2
+IR(rd)  = 3 → Bus C escribe en r3
+```
+
+Para la segunda instrucción:
+
+```text
+IR(rs1) = 5 → Bus A recibe r5
+IR(rs2) = 6 → Bus B recibe r6
+IR(rd)  = 7 → Bus C escribe en r7
+```
+
+Se utiliza el mismo microcódigo para ambas instrucciones.
+
+> [!IMPORTANT]
+> Los multiplexores AMUX, BMUX y CMUX seleccionan identificadores de registros, no los datos almacenados dentro de ellos.
+>
+> Si el multiplexor vale 0, el registro lo determina el microcódigo.
+>
+> Si vale 1, el registro lo determina la instrucción de máquina.
+
+Esto también permite que el microcódigo utilice registros internos como PC, IR o TEMP0, aunque estos no puedan seleccionarse mediante los campos rs1, rs2 y rd de una instrucción aritmética común.
+
+---
+
+## 4. Acceso a memoria — RD y WR
+
+Los campos RD y WR permiten controlar los accesos a la memoria principal.
+
+- **RD (Read):** lectura de memoria.
+- **WR (Write):** escritura en memoria.
+
+| RD | WR | Acción |
+| --- | --- | --- |
+| 0 | 0 | No accede a memoria |
+| 0 | 1 | Escribe en memoria |
+| 1 | 0 | Lee de memoria |
+| 1 | 1 | Estado prohibido |
+
+En esta microarquitectura:
+
+- El bus A transporta la dirección de memoria.
+- El bus B transporta el dato que se quiere escribir.
+- El bus C transporta el dato leído hacia el registro destino.
+
+### Lectura de memoria
+
+```text
+RD = 1
+WR = 0
+```
+
+```mermaid
+flowchart LR
+    A[Bus A - Dirección] --> M[Memoria]
+    M --> C[Bus C - Dato leído]
+    C --> R[Registro destino]
+```
+
+### Escritura en memoria
+
+```text
+RD = 0
+WR = 1
+```
+
+```mermaid
+flowchart LR
+    A[Bus A - Dirección] --> M[Memoria]
+    B[Bus B - Dato] --> M
+```
+
+Estos campos permiten implementar los accesos a memoria necesarios para instrucciones como `ld` y `st`, así como para buscar instrucciones.
+
+---
+
+## 5. Campo ALU
+
+El campo ALU indica qué operación debe realizar la unidad aritmética lógica.
+
+Ocupa 4 bits, por lo que permite seleccionar 16 operaciones diferentes.
+
+```text
+2^4 = 16 operaciones
+```
+
+| Código ALU | Operación | Actualiza flags |
+| --- | --- | --- |
+| 0000 | ANDCC | Sí |
+| 0001 | ORCC | Sí |
+| 0010 | NORCC | Sí |
+| 0011 | ADDCC | Sí |
+| 0100 | SRL | No |
+| 0101 | AND | No |
+| 0110 | OR | No |
+| 0111 | NOR | No |
+| 1000 | ADD | No |
+| 1001 | LSHIFT2 | No |
+| 1010 | LSHIFT10 | No |
+| 1011 | SIMM13 | No |
+| 1100 | SEXT13 | No |
+| 1101 | INC | No |
+| 1110 | INCPC | No |
+| 1111 | RSHIFT5 | No |
+
+Estos cuatro bits corresponden a las señales F3, F2, F1 y F0 que recibe la ALU.
+
+### ¿Qué ocurre si no necesitamos utilizar la ALU?
+
+No existe un código específico para apagar la ALU.
+
+Por ejemplo, durante una microinstrucción dedicada exclusivamente a leer memoria, no necesitamos realizar una operación aritmética.
+
+En estos casos se selecciona cualquier operación que no modifique los códigos de condición.
+
+Por ejemplo:
+
+```text
+ALU = 1000 → ADD
+```
+
+La ALU puede realizar la operación, pero su resultado no se utiliza, ya que el dato que ingresa al bus C proviene de memoria.
+
+> [!IMPORTANT]
+> Aunque no necesitemos utilizar la ALU, debemos configurar su campo con algún valor válido, evitando modificar las banderas innecesariamente.
+
+---
+
+# Control del flujo del microcódigo
+
+## 6. Campo COND — Condition
+
+El campo COND determina cómo debe continuar la ejecución del microcódigo.
+
+Ocupa 3 bits, por lo que existen 8 posibilidades.
+
+| COND | Acción |
+| --- | --- |
+| 000 | Ejecutar la siguiente microinstrucción |
+| 001 | Saltar si N = 1 |
+| 010 | Saltar si Z = 1 |
+| 011 | Saltar si V = 1 |
+| 100 | Saltar si C = 1 |
+| 101 | Saltar si IR[13] = 1 |
+| 110 | Salto incondicional |
+| 111 | DECODE |
+
+Cuando una condición de salto no se cumple, se continúa con la siguiente microinstrucción.
+
+### Ejecución secuencial
+
+```text
+COND = 000
+```
+
+Si estamos ejecutando la microinstrucción 100:
+
+```text
+100 → 101 → 102 → ...
+```
+
+### Salto condicional
+
+```text
+COND = 010
+JUMP ADDR = 200
+```
+
+La próxima microinstrucción depende de la bandera Z.
+
+```text
+Si Z = 1 → Salta a 200
+Si Z = 0 → Continúa en la siguiente dirección
+```
+
+### Salto según direccionamiento inmediato
+
+```text
+COND = 101
+```
+
+Se verifica el bit 13 de la instrucción almacenada en el IR.
+
+Para las instrucciones de formato 3:
+
+```text
+IR[13] = 0 → Segundo operando en un registro
+IR[13] = 1 → Segundo operando inmediato
+```
+
+Esto permite ejecutar diferentes partes del microcódigo según el tipo de operando.
+
+Por ejemplo:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Utiliza un segundo operando en un registro.
+
+```asm
+add %r1, 25, %r3
+```
+
+Utiliza un segundo operando inmediato.
+
+En el segundo caso, el microcódigo puede necesitar operaciones adicionales para extraer y extender el signo del inmediato de 13 bits.
+
+### Salto incondicional
+
+```text
+COND = 110
+JUMP ADDR = 200
+```
+
+Se salta directamente a la microinstrucción 200, independientemente de las banderas.
+
+---
+
+## 7. Campo JUMP ADDR — Jump Address
+
+Este campo contiene la dirección de destino de un salto dentro del Control Store.
+
+Ocupa 11 bits porque el Control Store contiene 2048 posiciones.
+
+```text
+2^11 = 2048 posiciones
+
+Direcciones: 0 a 2047
+```
+
+Por ejemplo:
+
+```text
+COND = 110
+JUMP ADDR = 350
+```
+
+La unidad de control salta a la microinstrucción ubicada en la posición 350 del Control Store.
+
+> [!IMPORTANT]
+> JUMP ADDR contiene una dirección del Control Store, no una dirección de la memoria principal.
+>
+> Tampoco es un desplazamiento relativo como el utilizado por las instrucciones de salto de ARC. Es una dirección absoluta dentro del microcódigo.
+
+---
+
+## 8. DECODE — Decodificación de la instrucción
+
+Cuando el campo COND vale:
+
+```text
+COND = 111
+```
+
+La unidad de control utiliza los campos de operación de la instrucción almacenada en el IR para determinar dónde comienza su rutina de microcódigo.
+
+Los campos utilizados son:
+
+- op: bits 31 y 30.
+- op2: bits 24 a 22.
+- op3: bits 24 a 19.
+
+La dirección de microcódigo se construye de la siguiente manera:
+
+```text
+| 1 | IR[31:30] | IR[24:19] | 00 |
+| 1 |   2 bits  |   6 bits  |  2 |
+
+Total: 11 bits
+```
+
+Esto permite seleccionar la rutina correspondiente a la instrucción que debe ejecutarse.
+
+### Ejemplo con ADD
+
+```asm
+add %r1, %r2, %r3
+```
+
+Sus campos de operación son:
+
+```text
+op  = 10
+op3 = 000000
+```
+
+La dirección generada es:
+
+```text
+1 | 10 | 000000 | 00
+
+11000000000 en binario
+1536 en decimal
+```
+
+Por lo tanto, se selecciona la posición 1536 del Control Store como entrada a la rutina correspondiente.
+
+> [!NOTE]
+> DECODE no ejecuta directamente la instrucción. Determina en qué dirección del Control Store comienza el microcódigo encargado de ejecutarla.
+
+---
+
+# Selección de la próxima microinstrucción
+
+## 9. CS-Addr-MUX
+
+El Control Store Address Multiplexer es el componente encargado de seleccionar la dirección de la próxima microinstrucción.
+
+Recibe tres posibles direcciones de 11 bits:
+
+| Entrada | Función |
+| --- | --- |
+| Next | Dirección de la siguiente microinstrucción |
+| Decode | Dirección generada a partir de los campos del IR |
+| Jump | Dirección almacenada en JUMP ADDR |
+
+La selección depende de las señales generadas por la CBL.
+
+```mermaid
+flowchart TD
+    CSAI["CSAI - Dirección actual + 1"] --> MUX[CS-Addr-MUX]
+    IR["IR - Campos de operación"] --> MUX
+    JMP["MIR - JUMP ADDR"] --> MUX
+    CBL[Control Branch Logic] -->|Selecciona entrada| MUX
+    MUX --> CS[Control Store]
+    CS --> MIR[Registro MIR]
+```
+
+### Señales de selección del multiplexor
+
+| Señal de control | Entrada seleccionada |
+| --- | --- |
+| 00 | Next |
+| 01 | Jump |
+| 10 | Decode |
+
+No debemos confundir estas señales de 2 bits con el campo COND de 3 bits.
+
+COND indica la condición que debe evaluarse, mientras que la señal de 2 bits indica qué entrada del multiplexor debe seleccionarse.
+
+---
+
+## 10. CSAI — Control Store Address Incrementer
+
+El CSAI permite calcular la dirección de la siguiente microinstrucción.
+
+```text
+Próxima dirección = Dirección actual + 1
+```
+
+Por ejemplo:
+
+```text
+Dirección actual: 100
+CSAI:             101
+```
+
+Cuando el multiplexor selecciona Next, se utiliza esta dirección.
+
+### Diferencia entre PC y CSAI
+
+| PC | CSAI |
+| --- | --- |
+| Trabaja con direcciones de instrucciones del programa | Trabaja con direcciones del microcódigo |
+| Avanza normalmente 4 bytes | Avanza una posición |
+| Se relaciona con la memoria principal | Se relaciona con el Control Store |
+
+---
+
+## 11. CBL — Control Branch Logic
+
+La CBL es el circuito encargado de evaluar las condiciones de salto del microcódigo.
+
+Recibe información de:
+
+- Campo COND del MIR.
+- Banderas N, Z, V y C.
+- Bit 13 del IR.
+
+A partir de esta información genera la señal que controla el CS-Addr-MUX.
+
+### Ejemplo
+
+Supongamos:
+
+```text
+Microinstrucción actual = 100
+COND = 010
+JUMP ADDR = 250
+Z = 1
+```
+
+La CBL comprueba que Z vale 1 y genera:
+
+```text
+Control del MUX = 01
+```
+
+El multiplexor selecciona la entrada Jump.
+
+```text
+Próxima microinstrucción = 250
+```
+
+Si Z valiera 0:
+
+```text
+Control del MUX = 00
+
+Próxima microinstrucción = 101
+```
+
+La CBL decide qué camino tomar y el multiplexor selecciona la dirección correspondiente.
+
+---
+
+## 12. ACK — Memory Acknowledge
+
+La señal ACK proviene de la memoria principal.
+
+Indica que el acceso a memoria solicitado por el procesador se ha completado.
+
+Esto permite sincronizar la ejecución del microcódigo con los tiempos de acceso a memoria.
+
+```text
+Procesador solicita lectura o escritura
+                  ↓
+         Memoria realiza el acceso
+                  ↓
+          Memoria genera ACK
+                  ↓
+       Puede continuar la ejecución
+```
+
+De esta manera, el procesador evita continuar una operación que depende de un dato de memoria antes de que dicho dato esté disponible.
+
+---
+
+# Ejemplo de una microinstrucción
+
+## 13. Ejecución de ADD entre registros
+
+Supongamos que la instrucción almacenada en el IR es:
+
+```asm
+add %r1, %r2, %r3
+```
+
+Con los valores:
+
+```text
+r1 = 10
+r2 = 20
+```
+
+Una posible microinstrucción para realizar la suma sería:
+
+| Campo | Valor | Motivo |
+| --- | --- | --- |
+| A | No importa | Se utiliza rs1 del IR |
+| AMUX | 1 | Selecciona r1 desde el IR |
+| B | No importa | Se utiliza rs2 del IR |
+| BMUX | 1 | Selecciona r2 desde el IR |
+| C | No importa | Se utiliza rd del IR |
+| CMUX | 1 | Selecciona r3 desde el IR |
+| RD | 0 | No lee memoria |
+| WR | 0 | No escribe memoria |
+| ALU | 1000 | Realiza ADD |
+| COND | 000 | Continúa secuencialmente |
+| JUMP ADDR | No importa | No se realiza un salto |
+
+El funcionamiento sería:
+
+```text
+IR(rs1) = 1 → r1 → Bus A = 10
+IR(rs2) = 2 → r2 → Bus B = 20
+
+ALU = 10 + 20 = 30
+
+Bus C = 30
+IR(rd) = 3 → r3 = 30
+```
+
+```mermaid
+flowchart TD
+    IR[IR - Instrucción ADD] --> A[AMUX = 1]
+    IR --> B[BMUX = 1]
+    IR --> C[CMUX = 1]
+    A --> R1["r1 = 10"]
+    B --> R2["r2 = 20"]
+    R1 --> ALU["ALU = ADD"]
+    R2 --> ALU
+    ALU --> BUS["Bus C = 30"]
+    BUS --> R3["r3 = 30"]
+    C --> R3
+```
+
+> [!NOTE]
+> Este ejemplo representa una posible microinstrucción para realizar la operación aritmética. No representa la rutina completa de ADD almacenada en el Control Store, ya que las diapositivas no muestran dicha rutina.
+
+---
+
+## 14. Resumen general
+
+| Componente o campo | Función |
+| --- | --- |
+| A, B y C | Identifican los registros |
+| AMUX, BMUX y CMUX | Seleccionan si los registros se obtienen del MIR o del IR |
+| RD y WR | Controlan los accesos a memoria |
+| ALU | Selecciona la operación aritmética o lógica |
+| COND | Determina la condición de continuación o salto |
+| JUMP ADDR | Contiene la dirección de salto del microcódigo |
+| CSAI | Calcula la siguiente dirección del microcódigo |
+| CBL | Evalúa las condiciones de salto |
+| CS-Addr-MUX | Selecciona la próxima dirección |
+| ACK | Indica que finalizó un acceso a memoria |
+| Control Store | Almacena las microinstrucciones |
+| MIR | Almacena la microinstrucción actual |
+| IR | Almacena la instrucción de máquina actual |
+
+## 15. Diferencia entre código de máquina y microcódigo
+
+| Característica | Código de máquina | Microcódigo |
+| --- | --- | --- |
+| Tamaño | 32 bits | 41 bits |
+| Memoria | Memoria principal | Control Store |
+| Registro | IR | MIR |
+| Control de flujo | PC | CSAI, CBL y CS-Addr-MUX |
+| Función | Indica qué instrucción ejecutar | Indica cómo controlar el hardware |
+
+> [!SUMMARY] Idea fundamental
+> Una microinstrucción de 41 bits cumple dos grandes funciones:
+>
+> 1. Controlar el trayecto de datos: seleccionar registros, configurar la ALU y acceder a memoria.
+> 2. Controlar el flujo del microcódigo: determinar cuál será la próxima microinstrucción.
+>
+> El código de máquina indica qué debe hacer el procesador, mientras que el microcódigo indica cómo deben trabajar sus componentes internos para realizarlo.
