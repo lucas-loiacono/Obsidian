@@ -3629,6 +3629,419 @@ La aplicación no necesita conocer en qué posición de la memoria física se en
 
 ![[Pasted image 20261208033801.png]]
 
+# Formato de Tablas de Páginas
+
+La tabla de páginas se encuentra almacenada en memoria principal (RAM) y contiene la información necesaria para traducir las direcciones virtuales de una aplicación a direcciones físicas.
+
+Cada entrada de la tabla contiene:
+
+- PFN (Physical Frame Number).
+- Flags de estado y permisos (P, W, U, A, D).
+
+En el modelo de 32 bits que estamos utilizando:
+
+- VPN: 20 bits.
+- Offset: 12 bits.
+- Tamaño de página: 4 KiB.
+- Tamaño de cada entrada de la tabla: 4 bytes.
+
+---
+
+## 1. Estructura de la tabla de páginas
+
+La tabla de páginas funciona de manera similar a un arreglo.
+
+Cada VPN funciona como un índice dentro de ese arreglo.
+
+Como cada entrada ocupa 4 bytes, para encontrar una entrada debemos multiplicar el VPN por 4.
+
+```text
+Dirección relativa = VPN * 4
+```
+
+| VPN | Dirección relativa (decimal) | Dirección relativa (hexadecimal) |
+|---|---|---|
+| 0 | 0 | 0x00000000 |
+| 1 | 4 | 0x00000004 |
+| 2 | 8 | 0x00000008 |
+| 3 | 12 | 0x0000000C |
+| 4 | 16 | 0x00000010 |
+| ... | ... | ... |
+| 1048575 | 4194300 | 0x003FFFFC |
+
+Esto es similar a acceder a un arreglo de enteros en C, donde cada entero ocupa 4 bytes.
+
+> [!IMPORTANT]
+> El VPN no es una dirección de memoria, sino el índice de una entrada dentro de la tabla de páginas.
+
+---
+
+## 2. Dirección relativa y dirección absoluta
+
+### Dirección relativa
+
+Es el desplazamiento de una entrada respecto del comienzo de la tabla de páginas.
+
+```text
+Dirección relativa = VPN * 4
+```
+
+### Dirección absoluta
+
+Es la dirección de memoria donde realmente está almacenada esa entrada de la tabla.
+
+Para obtenerla debemos conocer la dirección base de la tabla de páginas.
+
+```text
+Dirección absoluta = Base + Dirección relativa
+```
+
+Por lo tanto:
+
+```text
+Dirección absoluta = Base + VPN * 4
+```
+
+Por ejemplo, si la tabla comienza en la dirección:
+
+```text
+Base = 0xC0300000
+```
+
+Las entradas se encuentran almacenadas de la siguiente manera:
+
+| VPN | Dirección relativa | Dirección absoluta |
+|---|---|---|
+| 0 | 0x00 | 0xC0300000 |
+| 1 | 0x04 | 0xC0300004 |
+| 2 | 0x08 | 0xC0300008 |
+| 3 | 0x0C | 0xC030000C |
+
+Cada entrada ocupa 4 bytes consecutivos en memoria.
+
+---
+
+## 3. Ejemplo de traducción de una dirección virtual
+
+La diapositiva plantea el siguiente ejemplo:
+
+```text
+Base de la tabla = 0xC0300000
+
+Dirección virtual solicitada = 0x00003F41
+```
+
+La aplicación quiere leer el contenido de esa dirección virtual.
+
+La tabla de páginas contiene:
+
+| VPN | PFN | P | W | U | A | D |
+|---|---|---|---|---|---|---|
+| 0 | 0xAF333 | 1 | 0 | 1 | 1 | 0 |
+| 1 | 0x0F017 | 1 | 1 | 0 | 1 | 1 |
+| 2 | XXXXX | 0 | X | X | X | X |
+| 3 | 0x00087 | 1 | 0 | 0 | 1 | 0 |
+
+### Paso 1: Separar el VPN y el Offset
+
+La dirección virtual tiene 32 bits:
+
+- Los primeros 20 bits corresponden al VPN.
+- Los últimos 12 bits corresponden al offset.
+
+Como cada dígito hexadecimal representa 4 bits:
+
+```text
+VPN    = 20 bits = 5 dígitos hexadecimales
+Offset = 12 bits = 3 dígitos hexadecimales
+```
+
+Por lo tanto, podemos separar directamente la dirección hexadecimal:
+
+```text
+Dirección virtual: 0x00003F41
+
+┌───────────────┬─────────────┐
+│     00003     │     F41     │
+└───────────────┴─────────────┘
+       VPN          Offset
+     20 bits        12 bits
+```
+
+Obtenemos:
+
+```text
+VPN    = 0x00003
+Offset = 0xF41
+```
+
+Esto significa que queremos acceder a una posición dentro de la página virtual número 3.
+
+---
+
+### Paso 2: Calcular la dirección relativa
+
+Como cada entrada de la tabla ocupa 4 bytes:
+
+```text
+Dirección relativa = VPN * 4
+
+Dirección relativa = 3 * 4
+
+Dirección relativa = 12
+
+Dirección relativa = 0x0000000C
+```
+
+Multiplicamos por 4 porque necesitamos avanzar 12 bytes desde el comienzo de la tabla para llegar a la entrada número 3.
+
+```text
+VPN 0 → Base + 0
+VPN 1 → Base + 4
+VPN 2 → Base + 8
+VPN 3 → Base + 12  ← Entrada buscada
+```
+
+---
+
+### Paso 3: Calcular la dirección absoluta
+
+Ahora sumamos la dirección relativa a la dirección base de la tabla.
+
+```text
+Dirección absoluta = Base + Dirección relativa
+
+Dirección absoluta = 0xC0300000 + 0x0000000C
+
+Dirección absoluta = 0xC030000C
+```
+
+Por lo tanto, la traducción de la página virtual número 3 se encuentra almacenada en:
+
+```text
+0xC030000C
+```
+
+> [!WARNING]
+> Esta todavía NO es la dirección física del dato que quiere leer la aplicación.
+>
+> Es la dirección de memoria donde está almacenada la entrada de la tabla de páginas que contiene la traducción.
+
+---
+
+### Paso 4: Obtener el PFN
+
+La MMU consulta la entrada almacenada en la dirección:
+
+```text
+0xC030000C
+```
+
+El contenido de esa entrada es:
+
+```text
+PFN = 0x00087
+
+P = 1
+W = 0
+U = 0
+A = 1
+D = 0
+```
+
+El PFN indica que la página virtual número 3 está asociada al frame físico número 0x00087.
+
+```text
+VPN 0x00003 → PFN 0x00087
+```
+
+---
+
+### Paso 5: Construir la dirección física
+
+Para construir la dirección física debemos reemplazar el VPN por el PFN y conservar el offset original.
+
+```text
+Dirección virtual:
+
+┌───────────────┬─────────────┐
+│     00003     │     F41     │
+└───────────────┴─────────────┘
+       VPN          Offset
+        │              │
+        ▼              │
+  Tabla de páginas     │
+        │              │
+        ▼              ▼
+┌───────────────┬─────────────┐
+│     00087     │     F41     │
+└───────────────┴─────────────┘
+       PFN          Offset
+
+Dirección física:
+```
+
+Resultado:
+
+```text
+Dirección virtual = 0x00003F41
+
+Dirección física  = 0x00087F41
+```
+
+También podemos calcularlo mediante:
+
+```text
+Dirección física = PFN * Tamaño de página + Offset
+
+Dirección física = 0x00087 * 0x1000 + 0xF41
+
+Dirección física = 0x00087000 + 0xF41
+
+Dirección física = 0x00087F41
+```
+
+El offset permanece intacto porque la posición del dato dentro de la página virtual es la misma que dentro del frame físico.
+
+---
+
+## 4. Verificación de los flags
+
+Además de obtener el PFN, la MMU debe verificar si el acceso está permitido.
+
+En el ejemplo:
+
+| Flag | Valor | Significado |
+|---|---|---|
+| P | 1 | La página está presente |
+| W | 0 | La página es de solo lectura |
+| U | 0 | Solo puede acceder el kernel |
+| A | 1 | La página ya fue accedida |
+| D | 0 | La página no fue modificada |
+
+> [!WARNING] Aclaración sobre el ejemplo de la diapositiva
+> Aunque podemos calcular la dirección física 0x00087F41, el flag U vale 0.
+>
+> Si la aplicación está ejecutándose en modo usuario, no podrá acceder a esa página y se producirá una excepción de protección.
+>
+> Si el acceso se realiza en modo kernel, la lectura está permitida según los flags mostrados.
+
+Por lo tanto, obtener la traducción de una dirección no significa necesariamente que esté permitido acceder a ella.
+
+---
+
+## 5. Diferencia entre las direcciones utilizadas
+
+Es importante no confundir las distintas direcciones que aparecen durante el proceso.
+
+| Concepto | Valor |
+|---|---|
+| Dirección virtual solicitada | 0x00003F41 |
+| VPN | 0x00003 |
+| Offset | 0xF41 |
+| Base de la tabla de páginas | 0xC0300000 |
+| Dirección relativa de la entrada | 0x0000000C |
+| Dirección absoluta de la entrada | 0xC030000C |
+| PFN obtenido | 0x00087 |
+| Dirección física del dato | 0x00087F41 |
+
+La dirección 0xC030000C indica dónde está guardada la traducción.
+
+La dirección 0x00087F41 indica dónde está ubicado el dato que queremos acceder.
+
+Son dos direcciones completamente diferentes.
+
+---
+
+## 6. Funcionamiento completo
+
+```mermaid
+flowchart TD
+    A["CPU genera dirección virtual: 0x00003F41"]
+    B["VPN = 0x00003"]
+    C["Offset = 0xF41"]
+    D["VPN * 4 = 0x0C"]
+    E["Base + 0x0C"]
+    F["Entrada de tabla: 0xC030000C"]
+    G["Obtener PFN = 0x00087"]
+    H{"¿Página presente y acceso permitido?"}
+    I["Combinar PFN y Offset"]
+    J["Dirección física: 0x00087F41"]
+    K["Acceder a memoria física"]
+    L["Generar excepción"]
+
+    A --> B
+    A --> C
+    B --> D
+    D --> E
+    E --> F
+    F --> G
+    G --> H
+    H -->|Sí| I
+    H -->|No| L
+    C --> I
+    I --> J
+    J --> K
+```
+
+---
+
+## 7. ¿Por qué multiplicamos por 4 y no por 4096?
+
+Porque estamos realizando dos operaciones diferentes.
+
+### Para buscar una entrada en la tabla
+
+Multiplicamos por 4 porque cada entrada de la tabla ocupa 4 bytes.
+
+```text
+Dirección de entrada = Base + VPN * 4
+```
+
+### Para encontrar el comienzo de un frame físico
+
+Multiplicamos por 4096 porque cada frame ocupa 4096 bytes.
+
+```text
+Dirección física = PFN * 4096 + Offset
+```
+
+```text
+4 bytes    → Tamaño de una entrada de la tabla.
+4096 bytes → Tamaño de una página o frame.
+```
+
+No debemos confundir el tamaño de una entrada de la tabla con el tamaño de una página.
+
+---
+
+## 8. Fórmulas generales
+
+Para el modelo de paginación de 32 bits de las diapositivas:
+
+```text
+VPN = Dirección virtual >> 12
+
+Offset = Dirección virtual AND 0xFFF
+
+Dirección relativa = VPN * 4
+
+Dirección de entrada = Base + VPN * 4
+
+PFN = Campo PFN de la entrada consultada
+
+Dirección física = PFN * 4096 + Offset
+```
+
+> [!IMPORTANT] Concepto fundamental
+> La MMU utiliza el VPN como índice para buscar una entrada en la tabla de páginas.
+>
+> Para encontrar esa entrada, multiplica el VPN por el tamaño de cada entrada (4 bytes) y le suma la dirección base de la tabla.
+>
+> Una vez obtenido el PFN y verificados los permisos, reemplaza el VPN por el PFN, conservando el offset original.
+
+
+
 ![[Pasted image 20261208033851.png]]
 
 ![[Pasted image 20261208033940.png]]
@@ -3646,3 +4059,628 @@ La aplicación no necesita conocer en qué posición de la memoria física se en
 ![[Pasted image 20261208034431.png]]
 
 ![[Pasted image 20261208035012.png]]
+
+# Memory Management Unit (MMU)
+
+La MMU (Memory Management Unit) es un componente de hardware del procesador cuya función principal es traducir direcciones de memoria virtual a direcciones de memoria física.
+
+La aplicación trabaja con direcciones virtuales, pero los datos se encuentran almacenados en memoria física.
+
+La MMU se encarga de realizar esta traducción de manera transparente para la aplicación.
+
+```text
+CPU → Dirección virtual → MMU → Dirección física → RAM
+```
+
+## 1. Administración de memoria: Software y Hardware
+
+La administración de memoria se divide en dos partes:
+
+### Plano de gestión por software (MM)
+
+Corresponde al subsistema de administración de memoria del sistema operativo (Memory Management Subsystem).
+
+Se encarga de:
+
+- Administrar la memoria física disponible.
+- Crear las tablas de páginas de los procesos.
+- Asignar frames físicos a páginas virtuales.
+- Establecer permisos de acceso.
+- Determinar qué tabla de páginas está activa.
+- Resolver los fallos de página.
+
+### Plano de datos por hardware (MMU)
+
+Corresponde a la MMU propiamente dicha.
+
+Se encarga de:
+
+- Recibir las direcciones virtuales generadas por la CPU.
+- Consultar las tablas de páginas.
+- Traducir direcciones virtuales a físicas.
+- Verificar los permisos de acceso.
+- Generar excepciones cuando un acceso no está permitido.
+
+> [!IMPORTANT]
+> El sistema operativo determina cómo se administra la memoria y configura las tablas de páginas.
+>
+> La MMU utiliza esa información para realizar las traducciones durante la ejecución del programa.
+
+---
+
+# Page Table Base Register (PTBR)
+
+El PTBR es un registro especial del procesador que contiene la dirección base de la tabla de páginas activa.
+
+Como cada proceso posee su propio espacio de direcciones virtuales, la MMU necesita saber qué tabla de páginas debe utilizar.
+
+Esta información se obtiene del PTBR.
+
+Por ejemplo:
+
+```text
+Proceso A:
+Tabla de páginas = 0xC0300000
+
+Proceso B:
+Tabla de páginas = 0xD0400000
+```
+
+Cuando se ejecuta el proceso A:
+
+```text
+PTBR = 0xC0300000
+```
+
+Cuando el sistema operativo cambia al proceso B:
+
+```text
+PTBR = 0xD0400000
+```
+
+De esta manera, la misma dirección virtual puede traducirse a distintas direcciones físicas dependiendo del proceso que se esté ejecutando.
+
+```mermaid
+flowchart TD
+    CPU["CPU"]
+    PTBR["PTBR"]
+    MMU["MMU"]
+    A["Tabla de páginas del proceso A"]
+    B["Tabla de páginas del proceso B"]
+
+    CPU --> PTBR
+    PTBR --> MMU
+    MMU -->|Contexto A| A
+    MMU -->|Contexto B| B
+```
+
+> [!NOTE]
+> El PTBR no contiene toda la tabla de páginas.
+>
+> Solamente contiene la dirección base donde comienza la tabla de páginas activa.
+
+---
+
+# Funcionamiento de la MMU
+
+Utilizaremos el ejemplo de las diapositivas.
+
+```text
+PTBR = 0xC0300000
+
+Dirección virtual solicitada = 0x00003F41
+```
+
+La CPU quiere leer un dato almacenado en esa dirección virtual.
+
+## Paso 1: La CPU solicita una lectura
+
+La CPU le proporciona a la MMU:
+
+- La dirección virtual que quiere acceder.
+- La dirección base de la tabla de páginas, obtenida del PTBR.
+- El tipo de acceso solicitado (lectura, escritura, etc.).
+
+```text
+             CPU
+      ┌─────────────────┐
+      │                 │
+      │      PTBR       │
+      └───┬─────────┬───┘
+          │         │
+    0x00003F41  0xC0300000
+          │         │
+          ▼         ▼
+      ┌─────────────────┐
+      │       MMU       │
+      └─────────────────┘
+```
+
+La MMU separa la dirección virtual en VPN y offset.
+
+```text
+Dirección virtual: 0x00003F41
+
+┌──────────────┬──────────┐
+│    00003     │   F41    │
+└──────────────┴──────────┘
+      VPN         Offset
+    20 bits       12 bits
+```
+
+Por lo tanto:
+
+```text
+VPN    = 0x00003
+Offset = 0xF41
+```
+
+---
+
+## Paso 2: La MMU consulta la tabla de páginas
+
+La MMU utiliza el VPN como índice dentro de la tabla de páginas.
+
+Como cada entrada ocupa 4 bytes:
+
+```text
+Dirección de entrada = PTBR + VPN * 4
+```
+
+Reemplazamos los valores:
+
+```text
+Dirección de entrada = 0xC0300000 + 3 * 4
+
+Dirección de entrada = 0xC0300000 + 0xC
+
+Dirección de entrada = 0xC030000C
+```
+
+La MMU solicita a la memoria el contenido de esa dirección.
+
+```text
+MMU ─── 0xC030000C ───► RAM
+```
+
+Este es el primer acceso a memoria.
+
+Todavía no estamos buscando el dato solicitado por la CPU, sino la información necesaria para traducir su dirección.
+
+---
+
+## Paso 3: La memoria devuelve la entrada de la tabla
+
+La memoria devuelve el contenido almacenado en la dirección 0xC030000C.
+
+| Dirección | PFN | P | W | U | A | D |
+|---|---|---|---|---|---|---|
+| 0xC030000C | 0x00087 | 1 | 0 | 0 | 1 | 0 |
+
+La MMU obtiene:
+
+```text
+PFN = 0x00087
+```
+
+También obtiene los flags de estado y permisos de la página.
+
+```text
+RAM ─── PFN + Flags ───► MMU
+```
+
+La MMU debe verificar que la página esté presente y que el acceso solicitado esté permitido.
+
+---
+
+## Paso 4: La MMU construye la dirección física
+
+La MMU reemplaza el VPN por el PFN obtenido de la tabla de páginas.
+
+El offset permanece intacto.
+
+```text
+Dirección virtual:
+
+┌──────────────┬──────────┐
+│    00003     │   F41    │
+└──────────────┴──────────┘
+      VPN         Offset
+       │             │
+       ▼             │
+ Tabla de páginas    │
+       │             │
+       ▼             ▼
+┌──────────────┬──────────┐
+│    00087     │   F41    │
+└──────────────┴──────────┘
+      PFN         Offset
+
+Dirección física
+```
+
+Resultado:
+
+```text
+Dirección virtual = 0x00003F41
+
+Dirección física  = 0x00087F41
+```
+
+Si los permisos lo permiten, se solicita a la memoria el contenido de esa dirección física.
+
+```text
+MMU ─── 0x00087F41 ───► RAM
+```
+
+Este es el segundo acceso a memoria.
+
+---
+
+## Paso 5: La memoria devuelve el dato
+
+La memoria devuelve el dato almacenado en la dirección física calculada.
+
+En el modelo simplificado de la diapositiva, la MMU recibe el dato y se lo transfiere a la CPU.
+
+```text
+RAM ─── Dato ───► MMU ─── Dato ───► CPU
+```
+
+La CPU puede continuar ejecutando la instrucción que solicitó la lectura.
+
+La aplicación no necesita conocer la dirección física del dato, ya que trabaja únicamente con direcciones virtuales.
+
+> [!WARNING] Aclaración sobre el ejemplo
+> En la tabla de la diapositiva, el flag U vale 0.
+>
+> Por lo tanto, la lectura solamente estaría permitida en modo kernel/supervisor. Si se realizara en modo usuario, se produciría una excepción de protección.
+>
+> Las diapositivas muestran el recorrido de una traducción exitosa, suponiendo que el acceso está permitido.
+
+---
+
+## Resumen del funcionamiento
+
+```mermaid
+sequenceDiagram
+    participant CPU
+    participant MMU
+    participant RAM
+
+    CPU->>MMU: Dirección virtual y contexto PTBR
+    Note over MMU: Separar VPN y offset
+    Note over MMU: PTBR + VPN * 4
+    MMU->>RAM: Leer entrada 0xC030000C
+    RAM-->>MMU: PFN = 0x00087 + Flags
+    Note over MMU: Verificar permisos
+    Note over MMU: Combinar PFN y offset
+    MMU->>RAM: Leer dato en 0x00087F41
+    RAM-->>MMU: Dato solicitado
+    MMU-->>CPU: Dato solicitado
+```
+
+---
+
+# Problema de rendimiento de la paginación
+
+En el modelo de paginación de un solo nivel, sin mecanismos de caché, necesitamos realizar dos accesos a memoria para acceder a un dato.
+
+### Primer acceso
+
+Consultar la tabla de páginas para obtener el PFN y los flags.
+
+### Segundo acceso
+
+Acceder al dato utilizando la dirección física obtenida.
+
+```text
+Acceso 1 → Obtener la traducción.
+
+Acceso 2 → Obtener el dato.
+```
+
+Esto introduce un costo adicional respecto de acceder directamente a memoria física.
+
+Además, la traducción no solamente se realiza cuando ejecutamos instrucciones de lectura o escritura de datos, sino también cuando el procesador necesita buscar una instrucción en memoria.
+
+Para reducir este problema se utiliza la TLB.
+
+---
+
+# Paginación Multinivel
+
+## Problema de las tablas de páginas
+
+Cuantos más bits utilizamos para el VPN, mayor es la cantidad de páginas virtuales posibles.
+
+Si el tamaño total de la dirección permanece constante, aumentar los bits del VPN implica reducir los bits del offset y, por lo tanto, utilizar páginas más pequeñas.
+
+Por ejemplo, en una arquitectura de 32 bits:
+
+| VPN | Offset | Cantidad de páginas | Tamaño de página |
+|---|---|---|---|
+| 16 bits | 16 bits | 65536 | 64 KiB |
+| 20 bits | 12 bits | 1048576 | 4 KiB |
+| 24 bits | 8 bits | 16777216 | 256 bytes |
+
+Suponiendo que cada entrada ocupa 4 bytes:
+
+| VPN | Tamaño de la tabla de páginas |
+|---|---|
+| 16 bits | 256 KiB |
+| 20 bits | 4 MiB |
+| 24 bits | 64 MiB |
+
+El problema es que una tabla de páginas de un solo nivel reserva espacio para todas las páginas virtuales posibles, aunque la aplicación solamente utilice algunas.
+
+Por ejemplo, si tenemos 100 procesos y cada uno tiene una tabla de páginas de 4 MiB:
+
+```text
+100 * 4 MiB = 400 MiB
+```
+
+Estaríamos utilizando 400 MiB de memoria solamente para almacenar las tablas de páginas.
+
+---
+
+## Solución: Paginación multinivel
+
+La paginación multinivel consiste en dividir la tabla de páginas en varias tablas más pequeñas organizadas jerárquicamente.
+
+En lugar de utilizar todo el VPN como un único índice, se lo divide en varios índices.
+
+Por ejemplo, para una paginación de dos niveles:
+
+```text
+Dirección virtual de 32 bits
+
+┌────────────┬────────────┬────────────┐
+│   VPN 1    │   VPN 2    │   Offset   │
+└────────────┴────────────┴────────────┘
+   10 bits      10 bits      12 bits
+```
+
+- VPN 1: índice dentro de la tabla de primer nivel.
+- VPN 2: índice dentro de la tabla de segundo nivel.
+- Offset: desplazamiento dentro de la página.
+
+```mermaid
+flowchart TD
+    PTBR["PTBR"]
+    T1["Tabla de primer nivel"]
+    T2A["Tabla de segundo nivel A"]
+    T2B["Tabla de segundo nivel B"]
+    T2C["Tabla no asignada"]
+    PFN["PFN"]
+    RAM["Frame físico"]
+
+    PTBR --> T1
+    T1 --> T2A
+    T1 --> T2B
+    T1 -.-> T2C
+    T2A --> PFN
+    PFN --> RAM
+```
+
+La ventaja es que solamente se crean las tablas de segundo nivel que realmente necesita el proceso.
+
+### Ventajas
+
+- Reduce el consumo de memoria de las tablas cuando el espacio virtual está poco ocupado.
+- Permite administrar espacios de direcciones virtuales muy grandes.
+- No necesita reservar todas las entradas posibles desde el comienzo.
+
+### Desventajas
+
+- Requiere más consultas a memoria para obtener el PFN cuando no hay una traducción cacheada.
+
+Por ejemplo, sin caché:
+
+```text
+Paginación de un nivel:
+
+1. Consultar tabla de páginas.
+2. Acceder al dato.
+
+Total: 2 accesos.
+```
+
+```text
+Paginación de dos niveles:
+
+1. Consultar tabla de primer nivel.
+2. Consultar tabla de segundo nivel.
+3. Acceder al dato.
+
+Total: 3 accesos.
+```
+
+> [!IMPORTANT]
+> La paginación multinivel permite ahorrar memoria, pero puede aumentar el tiempo necesario para traducir una dirección virtual.
+
+---
+
+# TLB (Translation Lookaside Buffer)
+
+La TLB es una memoria caché pequeña y rápida asociada a la MMU.
+
+Su función es almacenar traducciones de páginas virtuales a frames físicos utilizadas recientemente.
+
+Por ejemplo:
+
+| VPN | PFN |
+|---|---|
+| 0x00003 | 0x00087 |
+| 0x00001 | 0x0F017 |
+| 0x00000 | 0xAF333 |
+
+La TLB también conserva información de permisos y del contexto de traducción.
+
+Cuando la CPU genera una dirección virtual, la MMU primero busca su traducción en la TLB.
+
+## TLB Hit
+
+Ocurre cuando la traducción buscada se encuentra en la TLB.
+
+La MMU obtiene directamente el PFN sin necesidad de consultar la tabla de páginas almacenada en RAM.
+
+```text
+CPU → MMU → TLB → Dirección física → RAM
+```
+
+En el modelo simplificado, solamente se necesita un acceso a memoria para obtener el dato.
+
+## TLB Miss
+
+Ocurre cuando la traducción buscada no se encuentra en la TLB.
+
+En ese caso, debe consultarse la tabla de páginas.
+
+Si se encuentra una traducción válida, puede almacenarse en la TLB para futuras consultas.
+
+```mermaid
+flowchart TD
+    A["CPU genera dirección virtual"]
+    B["MMU busca VPN en TLB"]
+    C{"¿Traducción encontrada?"}
+    D["TLB Hit"]
+    E["TLB Miss"]
+    F["Consultar tabla de páginas"]
+    G{"¿Traducción válida?"}
+    H["Guardar traducción en TLB"]
+    I["Obtener PFN y verificar permisos"]
+    J["Construir dirección física"]
+    K["Acceder al dato"]
+    L["Generar excepción"]
+
+    A --> B
+    B --> C
+    C -->|Sí| D
+    C -->|No| E
+    E --> F
+    F --> G
+    G -->|Sí| H
+    G -->|No| L
+    H --> I
+    D --> I
+    I -->|Permitido| J
+    I -->|No permitido| L
+    J --> K
+```
+
+> [!IMPORTANT]
+> La TLB no almacena los datos de la aplicación.
+>
+> Almacena traducciones de direcciones y sus atributos.
+>
+> Su objetivo es evitar tener que consultar constantemente las tablas de páginas en memoria.
+
+---
+
+# Swap
+
+El mecanismo de Swap permite utilizar dispositivos de almacenamiento secundario, como un HDD o SSD, para respaldar páginas que no necesitan permanecer constantemente en RAM.
+
+Cuando el sistema operativo necesita liberar memoria física, puede trasladar determinadas páginas al espacio de Swap.
+
+De esta manera, libera frames físicos para otros procesos.
+
+```text
+┌──────────────────┐
+│       RAM        │
+│                  │
+│     Página A     │
+│     Página B     │
+│     Página C     │
+└────────┬─────────┘
+         │
+         │ Swap out
+         ▼
+┌──────────────────┐
+│     HDD / SSD    │
+│                  │
+│     Página B     │
+└──────────────────┘
+```
+
+## Swap Out
+
+Consiste en trasladar una página de memoria principal al espacio de Swap, liberando el frame físico que ocupaba.
+
+La entrada correspondiente de la tabla de páginas se actualiza para indicar que la página ya no está presente en RAM.
+
+```text
+P = 0
+```
+
+## Swap In
+
+Si posteriormente la aplicación intenta acceder a esa página, la MMU detecta que no está presente en memoria física.
+
+Esto genera un fallo de página (Page Fault).
+
+El sistema operativo:
+
+1. Detecta el fallo de página.
+2. Comprueba que la página se encuentra en Swap.
+3. Obtiene un frame físico disponible.
+4. Recupera la página desde el HDD o SSD.
+5. Actualiza la tabla de páginas.
+6. Reanuda la ejecución de la instrucción.
+
+```mermaid
+flowchart TD
+    A["CPU solicita una página"]
+    B["MMU consulta traducción"]
+    C{"¿Página presente en RAM?"}
+    D["Acceder al dato"]
+    E["Page Fault"]
+    F["Interviene el sistema operativo"]
+    G["Recuperar página desde Swap"]
+    H["Cargar página en RAM"]
+    I["Actualizar tabla de páginas"]
+    J["Reintentar instrucción"]
+
+    A --> B
+    B --> C
+    C -->|Sí| D
+    C -->|No| E
+    E --> F
+    F --> G
+    G --> H
+    H --> I
+    I --> J
+    J --> B
+```
+
+> [!NOTE]
+> Este diagrama supone que la página ausente se encuentra en Swap.
+>
+> No todos los fallos de página se deben al Swap. También pueden producirse por páginas todavía no asignadas, accesos inválidos u otras situaciones.
+
+El Swap no aumenta la cantidad de RAM física instalada. Permite mantener páginas fuera de la RAM y recuperarlas cuando sean necesarias.
+
+Su principal desventaja es que acceder a un HDD o SSD es considerablemente más lento que acceder a RAM.
+
+---
+
+# Resumen general
+
+| Concepto | Función |
+|---|---|
+| MM | Administración de memoria por software (OS) |
+| MMU | Traducción de direcciones por hardware |
+| PTBR | Dirección base de la tabla de páginas activa |
+| VPN | Número de página virtual |
+| PFN | Número de frame físico |
+| Offset | Desplazamiento dentro de una página |
+| Tabla de páginas | Almacena traducciones y permisos |
+| Paginación multinivel | Reduce el espacio ocupado por las tablas |
+| TLB | Acelera la traducción de direcciones |
+| Swap | Permite respaldar páginas fuera de la RAM |
+| Page Fault | Excepción que permite al OS atender un problema de acceso a una página |
+
+> [!IMPORTANT] Concepto fundamental
+> El sistema operativo administra la memoria, el PTBR identifica la tabla de páginas activa, la MMU realiza las traducciones, la TLB acelera esas traducciones y el Swap permite liberar memoria física trasladando páginas al almacenamiento secundario.
+
