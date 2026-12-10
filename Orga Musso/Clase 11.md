@@ -313,6 +313,587 @@ flowchart BT
 
 ![[Pasted image 20261208191042.png]]
 
+# Clasificación de Memorias
+
+Las memorias se clasifican principalmente según su capacidad de conservar la información cuando se interrumpe el suministro de energía eléctrica.
+
+Existen dos grandes grupos:
+
+- **Memorias no volátiles:** conservan la información sin energía.
+- **Memorias volátiles:** pierden la información cuando se corta la energía.
+
+---
+
+# 1. Memorias No Volátiles
+
+Son aquellas que mantienen la información almacenada incluso cuando el dispositivo se encuentra apagado.
+
+Son fundamentales para almacenar el código de inicio que utiliza el procesador cuando se enciende o reinicia el sistema, ya que este código debe estar disponible antes de comenzar la ejecución.
+
+## ROM (Read Only Memory)
+
+Memoria de solo lectura.
+
+- Su contenido se define durante la fabricación del dispositivo.
+- El usuario no puede modificar su contenido.
+- Si existe un error en la información grabada durante la fabricación, no puede corregirse reprogramando la memoria.
+- No necesita energía para conservar los datos.
+
+## PROM (Programmable ROM)
+
+Es una memoria ROM programable.
+
+A diferencia de la ROM convencional, su contenido no necesita definirse durante la fabricación, sino que puede programarse posteriormente mediante un dispositivo específico llamado **programador de memoria**.
+
+- Se puede programar una única vez.
+- Una vez programada, no puede borrarse ni modificarse.
+
+## EPROM (Erasable Programmable ROM)
+
+Es una evolución de la PROM que permite borrar su contenido y volver a programarlo.
+
+- Se programa mediante hardware específico.
+- Posee una ventana de cuarzo en la parte superior del dispositivo.
+- Su contenido puede borrarse exponiéndolo a luz ultravioleta.
+- Una vez borrada, puede programarse nuevamente.
+
+La principal diferencia con la PROM es que permite reutilizar la memoria.
+
+## EEPROM (Electrically Erasable Programmable ROM)
+
+Es una evolución de la EPROM que permite borrar y reprogramar su contenido mediante señales eléctricas.
+
+- No necesita luz ultravioleta.
+- Puede programarse directamente sobre la placa, sin retirar el chip.
+- Permite modificar información byte a byte.
+- Posee una densidad de almacenamiento relativamente baja.
+- Tiene un costo por byte relativamente elevado.
+
+Actualmente se utiliza en algunos microcontroladores para almacenar pequeñas cantidades de información, como configuraciones que deben conservarse cuando se apaga el dispositivo.
+
+## Memoria Flash
+
+Es una memoria no volátil basada en la tecnología EEPROM, diseñada para almacenar mayores cantidades de información.
+
+La principal diferencia con la EEPROM es que la memoria Flash generalmente realiza el borrado por bloques, en lugar de hacerlo byte a byte.
+
+Esto permite conseguir una mayor densidad de almacenamiento y un menor costo por byte.
+
+Existen dos tipos principales:
+
+### Flash NAND
+
+- Permite almacenar grandes cantidades de información.
+- Realiza el borrado por bloques.
+- Generalmente programa y lee información por páginas.
+- Se utiliza en dispositivos de almacenamiento.
+
+Ejemplos:
+
+- SSD.
+- Pendrives USB.
+- Tarjetas SD.
+
+### Flash NOR
+
+- Permite acceder directamente a palabras de memoria.
+- Es adecuada para almacenar código que debe ejecutar un procesador.
+- Permite lecturas de acceso aleatorio.
+- Se utiliza frecuentemente para almacenar firmware.
+
+> [!NOTE] Aclaración
+> Aunque la diapositiva indica que NOR funciona a nivel de palabra, esto se refiere principalmente al acceso y la programación. El borrado de Flash NOR también suele realizarse por sectores o bloques.
+
+## Evolución de las memorias ROM
+
+```mermaid
+flowchart TD
+    A["ROM: programada durante la fabricación"]
+    B["PROM: programable una sola vez"]
+    C["EPROM: borrable mediante luz ultravioleta"]
+    D["EEPROM: borrable eléctricamente"]
+    E["Flash: borrado por bloques y mayor capacidad"]
+
+    A --> B --> C --> D --> E
+```
+
+## Comparación de memorias no volátiles
+
+| Memoria | Programable | Borrable | Método de borrado |
+|---|---|---|---|
+| ROM | En fabricación | No | Ninguno |
+| PROM | Una vez | No | Ninguno |
+| EPROM | Varias veces | Sí | Luz ultravioleta |
+| EEPROM | Varias veces | Sí | Eléctrico, byte a byte |
+| Flash | Varias veces | Sí | Eléctrico, por bloques |
+
+## NVRAM (Non-Volatile Random Access Memory)
+
+Son memorias de acceso aleatorio no volátiles que permiten realizar operaciones de lectura y escritura, conservando la información incluso cuando se corta la energía.
+
+En la clasificación de la diapositiva aparecen:
+
+- **EEPROM:** memoria eléctricamente borrable.
+- **FRAM:** utiliza propiedades ferroeléctricas.
+- **MRAM:** utiliza propiedades magnéticas.
+- **PRAM:** utiliza cambios de fase de un material.
+- **FeFET:** utiliza transistores ferroeléctricos.
+
+---
+
+# 2. Memorias Volátiles
+
+Son aquellas que necesitan energía eléctrica para conservar la información almacenada.
+
+Cuando se apaga el computador, su contenido se pierde.
+
+Dentro de este grupo se encuentran las memorias RAM convencionales.
+
+RAM significa **Random Access Memory (Memoria de Acceso Aleatorio)**, es decir, que permite acceder directamente a una posición de memoria sin necesidad de recorrer las posiciones anteriores.
+
+Las memorias RAM volátiles se clasifican según dos criterios independientes:
+
+- **Forma de almacenar la información:** estáticas o dinámicas.
+- **Forma de realizar los accesos:** síncronas o asíncronas.
+
+---
+
+## 3. Acceso Síncrono y Asíncrono
+
+### Memorias asíncronas
+
+No utilizan una señal de reloj para sincronizar sus operaciones de lectura y escritura.
+
+Cuando se solicita un acceso, la memoria responde después del tiempo necesario para completar la operación.
+
+El controlador debe respetar los tiempos de acceso de la memoria.
+
+Ejemplos:
+
+- SRAM asíncrona.
+- DRAM asíncrona.
+
+### Memorias síncronas
+
+Utilizan una señal de reloj (CLK) para coordinar las operaciones y las transferencias de datos.
+
+Las operaciones se realizan en momentos determinados por la señal de reloj.
+
+Esto permite organizar mejor las transferencias y coordinar múltiples operaciones.
+
+Ejemplos:
+
+- SSRAM.
+- SDRAM.
+- DDR.
+- GDDR.
+- LPDDR.
+
+> [!IMPORTANT] Diferencia
+> - Asíncrona: el acceso no está sincronizado con un reloj.
+> - Síncrona: el acceso está sincronizado con un reloj.
+>
+> Esto es independiente de si la memoria es estática o dinámica.
+
+---
+
+# 4. SRAM (Static RAM)
+
+La SRAM es una memoria RAM estática.
+
+Almacena cada bit mediante un circuito electrónico que mantiene su estado mientras recibe energía eléctrica.
+
+Una celda SRAM convencional utiliza aproximadamente 6 transistores para almacenar un bit.
+
+## Características
+
+- Es volátil.
+- No necesita refresco periódico.
+- Posee una baja latencia.
+- Es más rápida que la DRAM.
+- Utiliza más transistores por bit.
+- Posee menor densidad de almacenamiento.
+- Tiene un mayor costo por byte.
+
+Debido a su velocidad, se utiliza principalmente en las memorias caché del procesador.
+
+```text
+CPU
+ │
+ ▼
+Caché L1 ── SRAM
+Caché L2 ── SRAM
+Caché L3 ── SRAM
+```
+
+Se denomina estática porque, mientras reciba energía, no necesita actualizar periódicamente su contenido para conservarlo.
+
+## SSRAM (Synchronous SRAM)
+
+Es una versión síncrona de la SRAM.
+
+Utiliza el mismo principio de almacenamiento que la SRAM, pero sus operaciones de acceso están sincronizadas mediante una señal de reloj.
+
+- No necesita refresco.
+- Es volátil.
+- Utiliza una señal de reloj para coordinar los accesos.
+
+---
+
+# 5. DRAM (Dynamic RAM)
+
+La DRAM es una memoria RAM dinámica.
+
+Cada bit se almacena normalmente mediante una celda formada por:
+
+- Un transistor.
+- Un capacitor.
+
+El capacitor almacena una carga eléctrica que representa el valor del bit, mientras que el transistor permite acceder a dicha carga.
+
+El problema es que el capacitor pierde progresivamente su carga eléctrica, incluso cuando la memoria sigue recibiendo energía.
+
+Por lo tanto, es necesario recuperar periódicamente la carga de los capacitores para evitar que se pierda la información.
+
+Este proceso se denomina **refresco (refresh)**.
+
+## Características
+
+- Es volátil.
+- Necesita refresco periódico.
+- Utiliza menos transistores por bit que la SRAM.
+- Posee una mayor densidad de almacenamiento.
+- Tiene un menor costo por byte.
+- Generalmente posee una mayor latencia que la SRAM.
+
+Debido a su capacidad y costo, se utiliza principalmente como memoria principal del computador (RAM).
+
+> [!NOTE] Aclaración sobre la diapositiva
+> La mejora mencionada al comparar DRAM con SRAM debe entenderse principalmente como una mejora en la densidad de almacenamiento, no como una mejora en la velocidad de acceso.
+>
+> La DRAM permite almacenar más bits utilizando una superficie de silicio similar, pero la SRAM generalmente es más rápida.
+
+## Organización de la DRAM
+
+Los bits de la DRAM se organizan de manera similar a una matriz, mediante filas y columnas.
+
+```text
+              Columnas
+
+             C0  C1  C2  C3
+           ┌───────────────┐
+Fila 0     │ 0   1   0   1 │
+Fila 1     │ 1   0   1   0 │
+Fila 2     │ 0   0   1   1 │
+Fila 3     │ 1   1   0   0 │
+           └───────────────┘
+```
+
+Para acceder a una posición de memoria:
+
+1. Se selecciona la fila correspondiente.
+2. Se selecciona la columna dentro de esa fila.
+3. Se accede a la información solicitada.
+
+Por ejemplo, para acceder al bit ubicado en la fila 2 y columna 2:
+
+```text
+Fila = 2
+Columna = 2
+
+Dato = 1
+```
+
+La organización matricial permite almacenar una gran cantidad de bits de manera eficiente.
+
+## Refresco de la DRAM
+
+El contenido de las celdas debe restaurarse periódicamente, debido a que los capacitores pierden su carga.
+
+```text
+Se almacena un bit
+        │
+        ▼
+El capacitor pierde carga
+        │
+        ▼
+Se realiza un refresco
+        │
+        ▼
+Se restaura la carga
+        │
+        ▼
+Se conserva la información
+```
+
+El refresco se realiza automáticamente mediante mecanismos de control de la memoria.
+
+> [!IMPORTANT] Diferencia entre SRAM y DRAM
+> La SRAM solamente necesita recibir energía para conservar la información.
+>
+> La DRAM necesita recibir energía y, además, refrescar periódicamente su contenido.
+
+## Comparación entre SRAM y DRAM
+
+| Característica | SRAM | DRAM |
+|---|---|---|
+| Volátil | Sí | Sí |
+| Refresco periódico | No | Sí |
+| Celda típica | 6 transistores | 1 transistor y 1 capacitor |
+| Velocidad de acceso | Mayor | Menor |
+| Latencia | Menor | Mayor |
+| Densidad | Menor | Mayor |
+| Costo por byte | Mayor | Menor |
+| Uso principal | Memoria caché | Memoria principal |
+
+---
+
+# 6. SDRAM (Synchronous DRAM)
+
+Es una memoria DRAM síncrona.
+
+Utiliza el mismo principio de almacenamiento que la DRAM convencional, pero sus operaciones están sincronizadas mediante una señal de reloj.
+
+- Almacena información mediante capacitores.
+- Necesita refresco periódico.
+- Es volátil.
+- Utiliza una señal de reloj para coordinar las operaciones.
+- Permite organizar eficientemente las transferencias de datos.
+
+La diferencia entre DRAM asíncrona y SDRAM no se encuentra en cómo almacenan los bits, sino en cómo coordinan el acceso a ellos.
+
+---
+
+# 7. DDR SDRAM (Double Data Rate)
+
+Es una evolución de la SDRAM que permite realizar dos transferencias de datos por cada ciclo de reloj.
+
+Una señal de reloj posee dos flancos:
+
+- **Flanco ascendente:** cuando la señal pasa de 0 a 1.
+- **Flanco descendente:** cuando la señal pasa de 1 a 0.
+
+```text
+          Flanco         Flanco
+         ascendente    descendente
+              ↓             ↓
+              ┌─────────────┐
+CLK ──────────┘             └──────────
+              │             │
+              ↑             ↑
+         Transferencia  Transferencia
+```
+
+## SDR (Single Data Rate)
+
+Realiza una transferencia de datos por cada ciclo de reloj.
+
+```text
+Ciclo 1 → 1 transferencia
+Ciclo 2 → 1 transferencia
+Ciclo 3 → 1 transferencia
+
+Total = 3 transferencias
+```
+
+## DDR (Double Data Rate)
+
+Realiza una transferencia en el flanco ascendente y otra en el flanco descendente.
+
+```text
+Ciclo 1 → 2 transferencias
+Ciclo 2 → 2 transferencias
+Ciclo 3 → 2 transferencias
+
+Total = 6 transferencias
+```
+
+Para una misma frecuencia del reloj de transferencia, DDR permite duplicar la tasa de transferencia de datos respecto de SDR.
+
+## Ejemplo
+
+Supongamos una memoria con un reloj de transferencia de 200 MHz.
+
+```text
+SDR:
+
+200 MHz × 1 transferencia por ciclo
+= 200 MT/s
+
+DDR:
+
+200 MHz × 2 transferencias por ciclo
+= 400 MT/s
+```
+
+MT/s significa millones de transferencias por segundo.
+
+> [!IMPORTANT]
+> DDR no duplica necesariamente la frecuencia del reloj, sino la cantidad de transferencias realizadas por ciclo.
+>
+> Esto permite aumentar el ancho de banda de la memoria, pero no significa que la latencia se reduzca a la mitad.
+
+## Generaciones de DDR
+
+- DDR.
+- DDR2.
+- DDR3.
+- DDR4.
+- DDR5.
+
+Cada generación incorpora mejoras en aspectos como la tasa de transferencia, el consumo energético y la organización interna de la memoria.
+
+Todas pertenecen a la familia de memorias DRAM síncronas.
+
+---
+
+# 8. GDDR (Graphics Double Data Rate)
+
+Es una variante de memoria DDR diseñada específicamente para el procesamiento gráfico.
+
+Se utiliza principalmente como memoria de las tarjetas gráficas (GPU).
+
+Está optimizada para transferir grandes cantidades de información, debido a que las GPU realizan muchas operaciones en paralelo.
+
+## Características
+
+- Es volátil.
+- Es dinámica.
+- Necesita refresco periódico.
+- Posee un elevado ancho de banda.
+- Está optimizada para el procesamiento gráfico.
+
+Ejemplos:
+
+- GDDR5.
+- GDDR6.
+- GDDR6X.
+- GDDR7.
+
+---
+
+# 9. LPDDR (Low Power Double Data Rate)
+
+Es una variante de la memoria DDR diseñada para reducir el consumo energético.
+
+Está orientada principalmente a dispositivos que funcionan mediante baterías.
+
+Ejemplos de dispositivos:
+
+- Smartphones.
+- Tablets.
+- Computadoras portátiles.
+
+## Características
+
+- Es volátil.
+- Es dinámica.
+- Es síncrona.
+- Necesita refresco periódico.
+- Está optimizada para consumir menos energía.
+
+Su objetivo principal es ofrecer un buen rendimiento de memoria sin reducir excesivamente la autonomía de la batería.
+
+---
+
+# 10. QDR (Quad Data Rate)
+
+Es una tecnología de memoria diseñada para conseguir altas tasas de transferencia de datos.
+
+Utiliza interfaces independientes para las operaciones de lectura y escritura, permitiendo realizar ambas simultáneamente.
+
+Cada interfaz puede realizar transferencias en ambos flancos del reloj.
+
+```text
+              Un ciclo de reloj
+
+Lectura:      Transferencia 1 + Transferencia 2
+
+Escritura:    Transferencia 1 + Transferencia 2
+
+Total:        4 transferencias
+```
+
+Esto permite alcanzar cuatro transferencias combinadas de lectura y escritura por ciclo, en condiciones adecuadas.
+
+Se utiliza principalmente en:
+
+- Equipos de comunicaciones.
+- Dispositivos de redes.
+- Sistemas que necesitan realizar accesos simultáneos a alta velocidad.
+
+> [!NOTE] Aclaración sobre la diapositiva
+> Aunque la diapositiva clasifica QDR como una variante de SDRAM, las memorias QDR convencionales pertenecen a la familia SRAM síncrona.
+>
+> Por lo tanto, no necesitan refresco periódico.
+
+---
+
+# 11. Clasificación General
+
+```mermaid
+flowchart TD
+    M["Memorias"]
+
+    M --> NV["No volátiles"]
+    M --> V["Volátiles"]
+
+    NV --> ROM["ROM"]
+    NV --> PROM["PROM"]
+    NV --> EPROM["EPROM"]
+    NV --> FLASH["Flash"]
+    NV --> NVRAM["NVRAM"]
+
+    NVRAM --> EEPROM["EEPROM"]
+    NVRAM --> FRAM["FRAM"]
+    NVRAM --> MRAM["MRAM"]
+    NVRAM --> PRAM["PRAM"]
+    NVRAM --> FEFET["FeFET"]
+
+    V --> EST["Estáticas"]
+    V --> DIN["Dinámicas"]
+
+    EST --> SRAM["SRAM asíncrona"]
+    EST --> SSRAM["SSRAM síncrona"]
+    SSRAM --> QDR["QDR"]
+
+    DIN --> DRAM["DRAM asíncrona"]
+    DIN --> SDRAM["SDRAM síncrona"]
+
+    SDRAM --> DDR["DDR"]
+    SDRAM --> GDDR["GDDR"]
+    SDRAM --> LPDDR["LPDDR"]
+```
+
+# 12. Resumen General
+
+| Memoria | Volátil | Refresco | Uso principal |
+|---|---|---|---|
+| ROM | No | No | Código permanente |
+| PROM | No | No | Código programable una vez |
+| EPROM | No | No | Código reprogramable |
+| EEPROM | No | No | Configuraciones persistentes |
+| Flash | No | No | Almacenamiento y firmware |
+| SRAM | Sí | No | Memoria caché |
+| SSRAM | Sí | No | Memorias estáticas síncronas |
+| DRAM | Sí | Sí | Memoria principal |
+| SDRAM | Sí | Sí | Memoria principal síncrona |
+| DDR | Sí | Sí | RAM de computadoras |
+| GDDR | Sí | Sí | Memoria de tarjetas gráficas |
+| LPDDR | Sí | Sí | Dispositivos de bajo consumo |
+| QDR | Sí | No | Comunicaciones y redes |
+
+> [!SUMMARY] Conceptos fundamentales
+> - **Volátil:** pierde la información cuando se corta la energía.
+> - **No volátil:** conserva la información sin energía.
+> - **Estática:** no necesita refresco periódico.
+> - **Dinámica:** necesita refresco periódico.
+> - **Asíncrona:** no sincroniza sus accesos con un reloj.
+> - **Síncrona:** sincroniza sus accesos con un reloj.
+> - **SDR:** una transferencia por ciclo.
+> - **DDR:** dos transferencias por ciclo.
+> - **QDR:** cuatro transferencias combinadas por ciclo mediante interfaces independientes de lectura y escritura.
+
 ![[Pasted image 20261208191054.png]]
 
 ![[Pasted image 20261208191110.png]]
