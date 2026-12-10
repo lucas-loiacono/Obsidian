@@ -2254,6 +2254,8 @@ Dirección → Banco + Fila + Columna
 >
 > Los tres campos forman parte de una misma dirección de memoria.
 
+
+
 ![[Pasted image 20261208231147.png]]
 
 ![[Pasted image 20261208231158.png]]
@@ -2262,6 +2264,333 @@ Dirección → Banco + Fila + Columna
 
 ![[Pasted image 20261208231218.png]]
 
+
+# Memoria Caché
+
+La memoria caché es una memoria de acceso rápido que se encuentra entre la CPU y la memoria principal (RAM).
+
+Su objetivo es mejorar el rendimiento del computador, reduciendo el tiempo que tarda el procesador en acceder a los datos y las instrucciones que necesita.
+
+Generalmente, está construida utilizando memoria SRAM, ya que es más rápida que la DRAM utilizada en la memoria principal.
+
+## ¿Por qué necesitamos memoria caché?
+
+La CPU puede procesar información mucho más rápido de lo que la memoria principal puede proporcionársela.
+
+Si el procesador tuviera que acceder constantemente a la RAM, perdería mucho tiempo esperando los datos necesarios para ejecutar las instrucciones.
+
+Para solucionar este problema, se utiliza una memoria intermedia más rápida: la memoria caché.
+
+```text
+Sin memoria caché:
+
+CPU ←────────────→ RAM
+        Acceso lento
+
+
+Con memoria caché:
+
+CPU ←──→ Caché ←──→ RAM
+     Rápido       Lento
+```
+
+La caché almacena temporalmente copias de datos e instrucciones de la memoria principal que probablemente serán utilizados por el procesador.
+
+De esta manera, la CPU no necesita acceder a la RAM constantemente.
+
+---
+
+## Principio de localidad
+
+El funcionamiento de la memoria caché se basa en el **principio de localidad**.
+
+Este principio establece que los programas tienden a acceder repetidamente a determinadas posiciones de memoria o a posiciones cercanas entre sí.
+
+Existen dos tipos de localidad:
+
+### Localidad temporal
+
+Si se accedió recientemente a un dato o una instrucción, es probable que se vuelva a acceder en un corto período de tiempo.
+
+Por ejemplo, en el siguiente código:
+
+```c
+int suma = 0;
+
+for (int i = 0; i < 100; i++) {
+    suma += i;
+}
+```
+
+Las variables `suma` e `i` se utilizan repetidamente durante la ejecución del ciclo.
+
+También se ejecutan repetidamente las mismas instrucciones del `for`.
+
+Por lo tanto, resulta conveniente mantener en caché tanto los datos como las instrucciones utilizadas.
+
+```text
+Acceder a un dato
+        ↓
+Almacenarlo en caché
+        ↓
+Volver a necesitar el mismo dato
+        ↓
+Obtenerlo directamente desde la caché
+```
+
+### Localidad espacial
+
+Si se accede a una posición de memoria, es probable que próximamente se acceda a posiciones cercanas.
+
+Por ejemplo:
+
+```c
+int arreglo[5] = {10, 20, 30, 40, 50};
+
+for (int i = 0; i < 5; i++) {
+    printf("%d", arreglo[i]);
+}
+```
+
+Suponiendo que cada entero ocupa 4 bytes:
+
+```text
+Dirección     Contenido
+   1000          10
+   1004          20
+   1008          30
+   1012          40
+   1016          50
+```
+
+Cuando se accede a la dirección 1000, es probable que posteriormente se acceda a las direcciones 1004, 1008, etc.
+
+Por este motivo, la caché no suele traer únicamente el dato solicitado, sino un bloque de posiciones consecutivas de memoria.
+
+Así, cuando el procesador necesite los siguientes elementos del arreglo, es posible que ya estén disponibles en la caché.
+
+> [!IMPORTANT]
+> - **Localidad temporal:** volver a acceder a la misma posición de memoria.
+> - **Localidad espacial:** acceder a posiciones de memoria cercanas.
+
+---
+
+# Niveles de memoria caché
+
+La memoria caché se organiza en diferentes niveles, principalmente L1, L2 y L3.
+
+Cada nivel tiene diferentes características de velocidad, capacidad y cercanía al procesador.
+
+```text
+        CPU
+         ↕
+     Caché L1       Más rápida y pequeña
+         ↕
+     Caché L2
+         ↕
+     Caché L3
+         ↕
+        RAM         Más lenta y grande
+```
+
+A medida que descendemos en la jerarquía:
+
+- Aumenta la capacidad de almacenamiento.
+- Aumenta la latencia.
+- Disminuye la velocidad de acceso.
+- Disminuye el costo por bit almacenado.
+
+## Caché L1 (Nivel 1)
+
+Es la memoria caché más rápida y de menor capacidad.
+
+Se encuentra directamente dentro de cada núcleo del procesador.
+
+Su propósito es almacenar los datos e instrucciones que el núcleo necesita utilizar de manera inmediata.
+
+Generalmente se divide en dos partes:
+
+### L1-I (Instruction Cache)
+
+Almacena las instrucciones que el procesador va a ejecutar.
+
+Por ejemplo, las instrucciones en código máquina correspondientes a:
+
+```assembly
+ld [valor], %r1
+add %r1, 4, %r1
+st %r1, [resultado]
+```
+
+### L1-D (Data Cache)
+
+Almacena los datos que el procesador necesita leer o modificar.
+
+Por ejemplo:
+
+- Variables.
+- Elementos de un arreglo.
+- Datos almacenados en la pila.
+
+```text
+          Núcleo CPU
+           ↕      ↕
+        ┌─────┐ ┌─────┐
+        │ L1-I│ │ L1-D│
+        └─────┘ └─────┘
+           ↕      ↕
+          Caché L2
+```
+
+La separación permite que el procesador pueda obtener instrucciones y acceder a datos de manera independiente.
+
+---
+
+## Caché L2 (Nivel 2)
+
+Es una memoria caché de mayor capacidad que la L1, pero ligeramente más lenta.
+
+Sus principales características son:
+
+- Se encuentra cerca del núcleo del procesador.
+- Almacena tanto datos como instrucciones.
+- Generalmente es unificada, es decir, no está dividida entre datos e instrucciones.
+- Puede ser exclusiva de cada núcleo o compartida, dependiendo de la arquitectura.
+
+Cuando el procesador no encuentra lo que necesita en la caché L1, puede buscarlo en la caché L2.
+
+---
+
+## Caché L3 (Nivel 3)
+
+Es una memoria caché de mayor capacidad que la L2, pero más lenta.
+
+Sin embargo, sigue siendo considerablemente más rápida que la memoria principal.
+
+Sus principales características son:
+
+- Generalmente es compartida entre varios núcleos del procesador.
+- Almacena datos e instrucciones.
+- Permite que diferentes núcleos aprovechen información almacenada en un nivel común de caché.
+- Reduce la cantidad de accesos a la memoria principal.
+
+### Organización en un procesador multinúcleo
+
+```text
+     Núcleo 0                Núcleo 1
+        ↕                       ↕
+  ┌──────┬──────┐         ┌──────┬──────┐
+  │ L1-I │ L1-D │         │ L1-I │ L1-D │
+  └──────┴──────┘         └──────┴──────┘
+        ↕                       ↕
+   ┌─────────┐             ┌─────────┐
+   │    L2   │             │    L2   │
+   └─────────┘             └─────────┘
+        ↕                       ↕
+   ┌─────────────────────────────────┐
+   │         L3 compartida           │
+   └─────────────────────────────────┘
+                    ↕
+             Memoria RAM
+```
+
+Cada núcleo tiene su propia caché L1 y, en este ejemplo, su propia caché L2, mientras que ambos comparten la caché L3.
+
+> [!NOTE]
+> Una de las diapositivas representa la caché L3 fuera del encapsulado del procesador. Esto corresponde a determinadas arquitecturas antiguas. En los procesadores modernos, generalmente los tres niveles de caché están integrados en el procesador.
+
+---
+
+# Funcionamiento de la memoria caché
+
+Cuando el procesador necesita acceder a un dato o una instrucción, se realiza una búsqueda en la jerarquía de memoria.
+
+1. Se busca en la caché L1.
+2. Si no se encuentra, se busca en la caché L2.
+3. Si tampoco se encuentra, se busca en la caché L3.
+4. Si no está en ninguno de los niveles de caché, se accede a la memoria principal.
+5. La información obtenida puede almacenarse en caché para futuros accesos.
+
+```mermaid
+flowchart TD
+    A["CPU solicita información"] --> B{"¿Está en L1?"}
+    B -->|Sí| F["Entregar información a la CPU"]
+    B -->|No| C{"¿Está en L2?"}
+    C -->|Sí| F
+    C -->|No| D{"¿Está en L3?"}
+    D -->|Sí| F
+    D -->|No| E["Acceder a la RAM"]
+    E --> G["Cargar información en caché"]
+    G --> F
+```
+
+Este es un modelo simplificado del funcionamiento de la jerarquía de caché.
+
+## Cache Hit (Acierto de caché)
+
+Ocurre cuando la información solicitada se encuentra en la caché que se está consultando.
+
+El procesador puede obtenerla sin necesidad de acceder a un nivel inferior de memoria.
+
+```text
+CPU solicita un dato
+         ↓
+El dato está en caché
+         ↓
+Se obtiene rápidamente
+```
+
+## Cache Miss (Fallo de caché)
+
+Ocurre cuando la información solicitada no se encuentra en la caché que se está consultando.
+
+Es necesario buscarla en el siguiente nivel de la jerarquía.
+
+```text
+CPU solicita un dato
+         ↓
+El dato no está en caché
+         ↓
+Buscar en un nivel inferior
+         ↓
+Obtener el dato
+```
+
+Un fallo de caché L1 no significa necesariamente que se deba acceder a la RAM, ya que el dato podría encontrarse en L2 o L3.
+
+---
+
+## Comparación de los niveles de memoria
+
+| Característica | L1 | L2 | L3 | RAM |
+|---|---|---|---|---|
+| Velocidad | Muy alta | Alta | Intermedia | Menor |
+| Latencia | Muy baja | Baja | Mayor | Alta |
+| Capacidad | Muy pequeña | Pequeña | Mayor | Muy grande |
+| Tecnología habitual | SRAM | SRAM | SRAM | DRAM |
+| Compartida | Generalmente no | Depende | Generalmente sí | Sí |
+| Contenido | Datos e instrucciones separados | Unificado | Unificado | Datos e instrucciones |
+
+---
+
+> [!SUMMARY] Resumen
+> La memoria caché permite reducir la diferencia de velocidad entre la CPU y la memoria principal.
+>
+> Su funcionamiento aprovecha dos principios:
+>
+> - **Localidad temporal:** reutilización de información recientemente accedida.
+> - **Localidad espacial:** acceso a posiciones de memoria cercanas.
+>
+> Se organiza en diferentes niveles:
+>
+> - **L1:** más rápida, pequeña y cercana al núcleo. Generalmente dividida en instrucciones y datos.
+> - **L2:** mayor capacidad, pero menor velocidad que L1.
+> - **L3:** mayor capacidad que L2 y generalmente compartida entre núcleos.
+>
+> El objetivo principal de todos estos niveles es minimizar los accesos a la memoria RAM y reducir el tiempo de espera del procesador.
+
+
+
 ![[Pasted image 20261208231231.png]]
 
 ![[Pasted image 20261208231243.png]]
@@ -2269,6 +2598,531 @@ Dirección → Banco + Fila + Columna
 ![[Pasted image 20261208231254.png]]
 
 ![[Pasted image 20261208231308.png]]
+
+# Asignación Asociativa de Memoria Caché
+
+La asignación asociativa, también llamada **mapeo completamente asociativo**, es una técnica de organización de la memoria caché que permite almacenar cualquier bloque de la memoria principal (RAM) en cualquier línea disponible de la caché.
+
+Es decir, un bloque de memoria RAM no tiene una posición fija asignada dentro de la caché.
+
+## Bloques y líneas de caché
+
+La memoria principal se divide en bloques de tamaño fijo, mientras que la memoria caché se divide en líneas, también llamadas slots.
+
+Cada línea de caché puede almacenar un bloque completo de la memoria principal.
+
+```text
+Memoria Caché             Memoria RAM
+
+Línea 0                   Bloque 0
+Línea 1                   Bloque 1
+Línea 2                   Bloque 2
+Línea 3                   Bloque 3
+   ...                       ...
+                          Bloque N
+```
+
+Por ejemplo, una posible asignación sería:
+
+| Línea de caché | Bloque de RAM almacenado |
+|---|---|
+| Línea 0 | Bloque 128 |
+| Línea 1 | Bloque 5 |
+| Línea 2 | Bloque 300 |
+| Línea 3 | Bloque 12 |
+
+Cualquier bloque puede ocupar cualquiera de las líneas.
+
+El problema es que, cuando la CPU solicita una dirección de memoria, la caché necesita identificar en qué línea se encuentra almacenado el bloque correspondiente.
+
+Para esto se utiliza una etiqueta denominada **Tag**.
+
+---
+
+## División de la dirección de memoria
+
+En la asignación completamente asociativa, la dirección de memoria se divide en dos campos:
+
+```text
+┌──────────────────────────┬──────────┐
+│           Tag            │  Offset  │
+└──────────────────────────┴──────────┘
+     Identifica el bloque    Posición
+                            en el bloque
+```
+
+### Tag (Etiqueta)
+
+Identifica de manera única al bloque de memoria principal.
+
+Permite determinar qué bloque de RAM está almacenado en una línea de caché.
+
+Como cualquier bloque puede estar en cualquier línea, es necesario comparar el Tag solicitado con los Tags almacenados en la caché.
+
+### Offset (Desplazamiento)
+
+Identifica la posición específica dentro del bloque.
+
+Por ejemplo, si cada bloque contiene 8 bytes:
+
+```text
+Bloque de memoria:
+
+Offset:   0   1   2   3   4   5   6   7
+        ┌───┬───┬───┬───┬───┬───┬───┬───┐
+Datos:  │10 │20 │30 │40 │50 │60 │70 │80 │
+        └───┴───┴───┴───┴───┴───┴───┴───┘
+```
+
+Si el Offset es 3, se selecciona el dato 40.
+
+> [!IMPORTANT]
+> El Tag identifica qué bloque de RAM se necesita, mientras que el Offset identifica qué byte se necesita dentro de ese bloque.
+
+---
+
+## Estructura de una línea de caché
+
+Cada línea de caché almacena tanto el bloque de datos como información adicional necesaria para su administración.
+
+```text
+┌───────┬───────┬──────────┬──────────────────┐
+│ Valid │ Dirty │   Tag    │ Bloque de datos  │
+└───────┴───────┴──────────┴──────────────────┘
+```
+
+### Valid (Bit de validez)
+
+Indica si la línea contiene un bloque válido de memoria principal.
+
+- V = 0: la línea no contiene información válida.
+- V = 1: la línea contiene un bloque válido.
+
+Al inicializar la caché, normalmente todas las líneas tienen su bit de validez en 0.
+
+Cuando se carga un bloque desde la RAM, su bit de validez pasa a 1.
+
+### Dirty (Bit de modificación)
+
+Indica si el bloque almacenado en la caché fue modificado y todavía no se actualizó su copia en la memoria principal.
+
+- D = 0: el bloque no tiene modificaciones pendientes.
+- D = 1: el bloque tiene modificaciones pendientes de escritura en RAM.
+
+Por ejemplo:
+
+```text
+RAM:     valor = 10
+Caché:   valor = 10
+Dirty = 0
+```
+
+Si la CPU modifica el valor en la caché:
+
+```text
+RAM:     valor = 10
+Caché:   valor = 25
+Dirty = 1
+```
+
+Si posteriormente se necesita reemplazar ese bloque, primero debe escribirse su contenido actualizado en la RAM para evitar perder la modificación.
+
+Este mecanismo corresponde a una política de escritura denominada **Write-Back**.
+
+### Bloque de datos
+
+Contiene los datos propiamente dichos que fueron traídos desde la memoria principal.
+
+> [!NOTE]
+> El Offset no se almacena como parte de cada línea de caché. Es un campo de la dirección solicitada por la CPU que permite seleccionar una posición dentro del bloque.
+
+---
+
+# Ejemplo de la diapositiva
+
+Se tiene un sistema con las siguientes características:
+
+- Direcciones de memoria de 32 bits.
+- Memoria direccionable por byte.
+- Bloques de memoria de 32 bytes.
+- Caché con 2^14 líneas.
+- Un bit Valid por línea.
+- Un bit Dirty por línea.
+
+## 1. Cantidad de bits del Offset
+
+Cada bloque contiene 32 bytes.
+
+```text
+32 = 2^5
+
+Offset = 5 bits
+```
+
+Con 5 bits podemos seleccionar cualquiera de los 32 bytes que forman el bloque.
+
+## 2. Cantidad de bits del Tag
+
+Como la dirección tiene 32 bits y el Offset utiliza 5 bits:
+
+```text
+Tag = 32 - 5
+
+Tag = 27 bits
+```
+
+Por lo tanto, la dirección queda dividida de la siguiente manera:
+
+```text
+         Dirección de 32 bits
+
+┌──────────────────────────┬──────────┐
+│           Tag            │  Offset  │
+│         27 bits          │  5 bits  │
+└──────────────────────────┴──────────┘
+```
+
+Los 27 bits del Tag permiten identificar:
+
+```text
+2^27 = 134.217.728 bloques de RAM
+```
+
+## 3. Cantidad de líneas de caché
+
+La caché posee:
+
+```text
+2^14 = 16.384 líneas
+```
+
+Por lo tanto, puede almacenar simultáneamente 16.384 bloques de memoria principal.
+
+No puede almacenar todos los bloques de la RAM al mismo tiempo.
+
+## 4. Tamaño de cada línea de caché
+
+Cada bloque almacena 32 bytes de datos:
+
+```text
+32 bytes x 8 bits = 256 bits
+```
+
+Además, cada línea contiene el Tag y los bits de control.
+
+```text
+┌────────┬────────┬──────────┬───────────────┐
+│ Valid  │ Dirty  │   Tag    │     Datos     │
+│ 1 bit  │ 1 bit  │ 27 bits  │   256 bits    │
+└────────┴────────┴──────────┴───────────────┘
+```
+
+Tamaño total de una línea:
+
+```text
+1 + 1 + 27 + 256 = 285 bits
+```
+
+## 5. Tamaño total de la memoria caché
+
+Multiplicamos la cantidad de líneas por el tamaño de cada línea.
+
+```text
+Tamaño total = 2^14 x 285 bits
+
+Tamaño total = 4.669.440 bits
+
+Tamaño total = 583.680 bytes
+
+Tamaño total = 570 KiB
+```
+
+Sin embargo, si solamente contamos los datos que puede almacenar:
+
+```text
+Capacidad de datos = 2^14 x 32 bytes
+
+Capacidad de datos = 524.288 bytes
+
+Capacidad de datos = 512 KiB
+```
+
+La diferencia corresponde a las etiquetas y los bits de control.
+
+| Componente | Tamaño |
+|---|---:|
+| Datos | 512 KiB |
+| Tags | 54 KiB |
+| Bits Valid | 2 KiB |
+| Bits Dirty | 2 KiB |
+| Total | 570 KiB |
+
+> [!NOTE]
+> La diapositiva utiliza el término kilobyte para referirse a 570 KiB. Este cálculo tampoco incluye información adicional que podría necesitar el algoritmo de reemplazo.
+
+---
+
+# Funcionamiento de la asignación asociativa
+
+## Paso 1: Solicitud de la CPU
+
+La CPU solicita leer o escribir una determinada dirección de memoria.
+
+La dirección se divide en Tag y Offset.
+
+Por ejemplo, supongamos una dirección de 6 bits y bloques de 4 bytes:
+
+```text
+Dirección: 101101
+
+┌──────────┬──────────┐
+│   1011   │    01    │
+│   Tag    │  Offset  │
+└──────────┴──────────┘
+```
+
+La CPU está solicitando el byte de Offset 1 del bloque identificado por el Tag 1011.
+
+## Paso 2: Búsqueda paralela
+
+Como el bloque puede encontrarse en cualquier línea, la caché compara simultáneamente el Tag solicitado con todos los Tags almacenados.
+
+Supongamos que tenemos:
+
+| Línea | Valid | Dirty | Tag |
+|---|---|---|---|
+| 0 | 1 | 0 | 0010 |
+| 1 | 1 | 0 | 1011 |
+| 2 | 1 | 1 | 0110 |
+| 3 | 0 | 0 | 0000 |
+
+```text
+Tag solicitado: 1011
+
+Línea 0: 0010 → No coincide
+Línea 1: 1011 → Coincide
+Línea 2: 0110 → No coincide
+Línea 3: 0000 → No coincide
+```
+
+Además de coincidir el Tag, el bit Valid debe ser igual a 1.
+
+## Paso 3: Cache Hit (Acierto)
+
+Si se encuentra una línea válida cuyo Tag coincide con el solicitado, ocurre un Cache Hit.
+
+En nuestro ejemplo, el bloque se encuentra en la línea 1.
+
+```text
+Línea 1:
+
+Tag = 1011
+Valid = 1
+
+Offset:    00    01    10    11
+         ┌─────┬─────┬─────┬─────┐
+Datos:   │ 10  │ 20  │ 30  │ 40  │
+         └─────┴─────┴─────┴─────┘
+                  ↑
+             Offset 01
+```
+
+Se utiliza el Offset para seleccionar el dato solicitado.
+
+En este caso, si es una lectura, se devuelve el valor 20 a la CPU sin acceder a la RAM.
+
+## Paso 4: Cache Miss (Fallo)
+
+Si ninguna línea válida contiene el Tag solicitado, ocurre un Cache Miss.
+
+En ese caso:
+
+1. Se busca una línea disponible (Valid = 0).
+2. Si no hay líneas disponibles, se selecciona una para reemplazar.
+3. Si el bloque que se reemplaza tiene Dirty = 1, se escribe primero en la RAM.
+4. Se trae el nuevo bloque desde la memoria principal.
+5. Se almacena el bloque en la línea seleccionada.
+6. Se actualiza el Tag.
+7. Se establece Valid = 1 y Dirty = 0.
+8. Se realiza la operación solicitada por la CPU.
+
+Si la operación solicitada era una escritura bajo la política Write-Back, el nuevo bloque queda con Dirty = 1 después de modificarlo.
+
+```mermaid
+flowchart TD
+    A["CPU solicita dirección"] --> B["Separar Tag y Offset"]
+    B --> C["Comparar todos los Tags"]
+    C --> D{"¿Coincide un Tag válido?"}
+    D -->|Sí| E["Cache Hit"]
+    E --> F["Seleccionar dato mediante Offset"]
+    D -->|No| G["Cache Miss"]
+    G --> H{"¿Hay una línea libre?"}
+    H -->|Sí| L["Cargar nuevo bloque"]
+    H -->|No| I["Seleccionar línea a reemplazar"]
+    I --> J{"¿Dirty = 1?"}
+    J -->|Sí| K["Escribir bloque anterior en RAM"]
+    J -->|No| L
+    K --> L
+    L --> M["Actualizar Tag, Valid y Dirty"]
+    M --> F
+    F --> N["Realizar lectura o escritura"]
+```
+
+---
+
+# Algoritmos de reemplazo
+
+Cuando todas las líneas de caché están ocupadas y se necesita almacenar un nuevo bloque, es necesario decidir qué bloque eliminar.
+
+El bloque seleccionado para ser reemplazado se denomina **bloque víctima**.
+
+Existen diferentes algoritmos para tomar esta decisión.
+
+## 1. LRU (Least Recently Used)
+
+Reemplaza el bloque que lleva más tiempo sin ser utilizado.
+
+Se basa en el principio de localidad temporal: si un bloque fue utilizado recientemente, es probable que vuelva a utilizarse pronto.
+
+Por ejemplo:
+
+| Bloque | Último acceso |
+|---|---:|
+| A | Hace 2 segundos |
+| B | Hace 15 segundos |
+| C | Hace 8 segundos |
+| D | Hace 1 segundo |
+
+Se reemplaza el bloque B, porque es el que lleva más tiempo sin utilizarse.
+
+Cada vez que se accede a un bloque, se actualiza la información sobre su último acceso.
+
+## 2. FIFO (First In, First Out)
+
+Reemplaza el bloque que ingresó primero a la caché.
+
+No importa cuántas veces se haya utilizado posteriormente.
+
+```text
+Orden de ingreso:
+
+A → B → C → D
+
+Ingresa el bloque E:
+
+Se elimina A.
+
+B → C → D → E
+```
+
+Aunque el bloque A haya sido utilizado recientemente, se elimina porque fue el primero en ingresar.
+
+> [!IMPORTANT]
+> FIFO considera cuándo ingresó el bloque.
+> LRU considera cuándo se utilizó por última vez.
+
+## 3. LFU (Least Frequently Used)
+
+Reemplaza el bloque que fue utilizado la menor cantidad de veces.
+
+Utiliza contadores que se incrementan cada vez que se accede a un bloque.
+
+| Bloque | Cantidad de accesos |
+|---|---:|
+| A | 12 |
+| B | 4 |
+| C | 19 |
+| D | 2 |
+
+Se reemplaza el bloque D porque es el que menos veces fue utilizado.
+
+A diferencia de LRU, no importa cuándo fue utilizado por última vez, sino cuántas veces fue utilizado.
+
+## 4. Random (Aleatorio)
+
+Selecciona aleatoriamente una línea de caché para reemplazar.
+
+No necesita mantener contadores de frecuencia ni información sobre los últimos accesos.
+
+Es sencillo de implementar, pero puede eliminar un bloque que la CPU necesita utilizar nuevamente.
+
+## 5. Óptimo (OPT)
+
+Reemplaza el bloque cuyo próximo acceso se encuentra más lejano en el futuro, o que directamente no volverá a utilizarse.
+
+Por ejemplo:
+
+| Bloque | Próximo acceso |
+|---|---:|
+| A | Dentro de 2 operaciones |
+| B | Dentro de 20 operaciones |
+| C | Dentro de 5 operaciones |
+| D | Dentro de 10 operaciones |
+
+Se reemplaza el bloque B.
+
+El problema es que el sistema no puede conocer con exactitud los accesos futuros del programa.
+
+Por lo tanto, es un algoritmo teórico que se utiliza principalmente para analizar y comparar el rendimiento de otros algoritmos de reemplazo.
+
+## Comparación de algoritmos
+
+| Algoritmo | Bloque que reemplaza |
+|---|---|
+| LRU | El que lleva más tiempo sin utilizarse |
+| FIFO | El primero que ingresó |
+| LFU | El que menos veces fue utilizado |
+| Random | Uno seleccionado aleatoriamente |
+| OPT | El que más tardará en volver a utilizarse |
+
+LRU suele aprovechar bien la localidad temporal, aunque su implementación exacta puede resultar costosa.
+
+El rendimiento de cada algoritmo depende del patrón de accesos a memoria. LFU no es necesariamente mejor que Random en todos los casos.
+
+---
+
+# Ventajas y desventajas
+
+## Ventajas
+
+- Cualquier bloque de RAM puede almacenarse en cualquier línea de caché.
+- Gran flexibilidad en la asignación de bloques.
+- Evita conflictos provocados por tener posiciones fijas asignadas.
+- Permite realizar búsquedas rápidas mediante comparaciones de Tags en paralelo.
+- Aprovecha mejor las líneas disponibles.
+
+## Desventajas
+
+- Mayor complejidad de hardware.
+- Es necesario comparar el Tag solicitado con los Tags de todas las líneas.
+- Mayor costo de implementación.
+- Requiere un algoritmo de reemplazo cuando todas las líneas están ocupadas.
+- Resulta difícil de implementar eficientemente en cachés de gran tamaño.
+
+---
+
+> [!SUMMARY] Resumen
+> La asignación completamente asociativa permite almacenar cualquier bloque de RAM en cualquier línea de caché.
+>
+> La dirección de memoria se divide en:
+>
+> - **Tag:** identifica el bloque de memoria principal.
+> - **Offset:** identifica una posición dentro del bloque.
+>
+> Cada línea almacena:
+>
+> - **Valid:** indica si contiene información válida.
+> - **Dirty:** indica si existen modificaciones pendientes de escritura en RAM.
+> - **Tag:** identifica el bloque almacenado.
+> - **Datos:** contiene el bloque de memoria principal.
+>
+> Para encontrar un bloque, se comparan los Tags de todas las líneas en paralelo.
+>
+> Si el bloque está presente, ocurre un Cache Hit. Si no está presente, ocurre un Cache Miss.
+>
+> Si la caché está llena, se utiliza un algoritmo de reemplazo para determinar qué bloque eliminar.
+
+
 
 ![[Pasted image 20261208231320.png]]
 
