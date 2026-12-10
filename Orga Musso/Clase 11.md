@@ -896,9 +896,510 @@ flowchart TD
 
 ![[Pasted image 20261208191054.png]]
 
+# Memoria RAM y Memoria RAM Estática
+
+## 1. Memoria RAM (Random Access Memory)
+
+RAM significa **Memoria de Acceso Aleatorio**.
+
+El término Random hace referencia a que se puede acceder directamente a cualquier posición de memoria, sin necesidad de recorrer las posiciones anteriores.
+
+En el modelo ideal, el tiempo de acceso es independiente de la posición de memoria a la que se quiere acceder.
+
+Por ejemplo:
+
+```text
+Dirección     Contenido
+
+0             25
+1             10
+2             45
+3             12
+4             80
+```
+
+Si queremos acceder a la dirección 4, no necesitamos recorrer las direcciones 0, 1, 2 y 3. Podemos acceder directamente a ella.
+
+---
+
+## 2. Celda de Memoria RAM Estática (SRAM)
+
+Una celda de memoria es la unidad básica de almacenamiento de información.
+
+Cada celda permite almacenar **1 bit**, es decir, un 0 o un 1.
+
+En el circuito lógico de la diapositiva se representa una celda mediante un **Flip-Flop D**, compuertas lógicas y un buffer de tres estados.
+
+El Flip-Flop D permite mantener almacenado un bit mientras el circuito recibe energía eléctrica.
+
+A diferencia de la DRAM, no necesita refrescar periódicamente su contenido.
+
+### Componentes de la celda
+
+| Componente | Función |
+|---|---|
+| Flip-Flop D | Almacena un bit de información. |
+| Select | Selecciona la celda sobre la que se quiere operar. |
+| Read negado | Determina si se realiza una lectura o una escritura. |
+| Data In/Out | Línea por la que ingresan o salen los datos. |
+| Compuertas lógicas | Controlan las operaciones de lectura y escritura. |
+| Buffer de tres estados | Permite conectar o desconectar la salida de la celda de la línea de datos. |
+
+### Señal Select
+
+Determina si la celda está seleccionada.
+
+- Select = 0: la celda no participa en la operación.
+- Select = 1: la celda está habilitada para realizar una lectura o escritura.
+
+Esto permite tener muchas celdas conectadas a líneas de datos compartidas sin que todas respondan simultáneamente.
+
+### Señal Read negada
+
+En el circuito de la diapositiva, la señal Read es activa en bajo, lo que se representa mediante una barra sobre su nombre.
+
+Por lo tanto:
+
+- Read = 0: operación de lectura.
+- Read = 1: operación de escritura.
+
+Siempre que la celda esté seleccionada.
+
+### Señal Data In/Out
+
+Es una línea bidireccional que permite:
+
+- Introducir un bit en la celda durante una escritura.
+- Obtener el bit almacenado durante una lectura.
+
+---
+
+## 3. Funcionamiento de la Celda
+
+### Operación de escritura
+
+Supongamos que queremos almacenar un 1.
+
+```text
+Select = 1
+Read   = 1
+Data   = 1
+```
+
+El funcionamiento es el siguiente:
+
+1. Se selecciona la celda mediante Select.
+2. Se configura la operación de escritura.
+3. El dato ingresa por Data In/Out.
+4. El circuito habilita el almacenamiento en el Flip-Flop D.
+5. El Flip-Flop conserva el valor 1.
+
+```text
+Data In/Out
+     │
+     │ 1
+     ▼
+┌─────────────┐
+│ Flip-Flop D │
+│    Q = 1    │
+└─────────────┘
+```
+
+### Operación de lectura
+
+Supongamos que queremos recuperar el bit almacenado anteriormente.
+
+```text
+Select = 1
+Read   = 0
+```
+
+El funcionamiento es el siguiente:
+
+1. Se selecciona la celda.
+2. Se configura la operación de lectura.
+3. Se habilita el buffer de salida.
+4. El valor almacenado en el Flip-Flop se coloca en Data In/Out.
+
+```text
+┌─────────────┐
+│ Flip-Flop D │
+│    Q = 1    │
+└──────┬──────┘
+       │
+       │ 1
+       ▼
+ Data In/Out
+```
+
+La lectura no modifica el valor almacenado.
+
+### Tabla de funcionamiento
+
+| Select | Read negado | Operación |
+|---|---|---|
+| 0 | X | Celda deshabilitada |
+| 1 | 0 | Lectura |
+| 1 | 1 | Escritura |
+
+La X significa que el valor de esa señal es indiferente.
+
+---
+
+## 4. Buffer de Tres Estados
+
+El buffer de tres estados permite que la salida de una celda tenga tres estados posibles:
+
+- 0 lógico.
+- 1 lógico.
+- Alta impedancia (Z).
+
+La alta impedancia significa que la salida se encuentra eléctricamente desconectada de la línea de datos.
+
+Esto es necesario porque varias celdas pueden compartir una misma línea de datos.
+
+```text
+Celda 0 ── Buffer deshabilitado ──┐
+                                  │
+Celda 1 ── Buffer habilitado ─────┼── Bus de datos
+                                  │
+Celda 2 ── Buffer deshabilitado ──┘
+```
+
+Solamente la celda seleccionada para lectura coloca su información en la línea de datos.
+
+De esta manera se evita que distintas celdas intenten colocar valores diferentes sobre la misma línea simultáneamente.
+
+---
+
+## 5. Organización en Matriz de Celdas
+
+Una única celda solamente permite almacenar un bit.
+
+Para construir una memoria de mayor capacidad, se agrupan miles o millones de celdas formando una matriz.
+
+```text
+              Columnas
+
+             C0  C1  C2  C3
+           ┌───────────────┐
+Fila 0     │ 0   1   0   1 │
+Fila 1     │ 1   0   1   0 │
+Fila 2     │ 0   0   1   1 │
+Fila 3     │ 1   1   0   0 │
+           └───────────────┘
+```
+
+Cada posición representa una celda capaz de almacenar un bit.
+
+Mediante las señales de dirección y los circuitos de selección, se determina qué celdas deben participar en una operación.
+
+Las celdas también pueden agruparse para acceder a varios bits simultáneamente, formando palabras de memoria.
+
+Por ejemplo, una memoria con 4 palabras de 8 bits necesita:
+
+```text
+4 palabras × 8 bits = 32 celdas
+```
+
+---
+
+## 6. Chip Físico de Memoria RAM
+
+La matriz de celdas y los circuitos necesarios para controlar su funcionamiento se integran dentro de un chip físico.
+
+El chip posee pines que permiten comunicarse con el resto del computador.
+
+### Pines de dirección
+
+Reciben la dirección de memoria que se desea acceder.
+
+Están relacionados con el **bus de direcciones**.
+
+### Pines de datos
+
+Permiten recibir o enviar la información almacenada.
+
+Están relacionados con el **bus de datos**.
+
+### Pines de control
+
+Determinan qué operación debe realizar el chip.
+
+En la diapositiva aparecen:
+
+| Señal | Nombre | Función |
+|---|---|---|
+| CE# | Chip Enable | Habilita el chip de memoria. |
+| WE# | Write Enable | Habilita la escritura. |
+| OE# | Output Enable | Habilita la salida de datos. |
+
+El símbolo # indica que la señal es activa en bajo, es decir, que se activa cuando su valor es 0.
+
+Estos pines controlan el funcionamiento del chip completo, mientras que Select y Read representan las señales de control de la celda individual.
+
+### Pines de alimentación
+
+Proporcionan la energía eléctrica necesaria para el funcionamiento del chip y para conservar la información almacenada.
+
+---
+
+## 7. Desde la Celda hasta el Chip Físico
+
+```mermaid
+flowchart TD
+    A["Flip-Flop D"] --> B["Celda de memoria de 1 bit"]
+    B --> C["Conjunto de celdas"]
+    C --> D["Matriz de memoria"]
+    D --> E["Chip físico de memoria RAM"]
+
+    F["Bus de direcciones"] --> E
+    G["Bus de control"] --> E
+    H["Bus de datos"] <--> E
+```
+
+La diapositiva representa tres niveles de organización:
+
+- **Nivel lógico:** circuito que permite almacenar un bit.
+- **Nivel matricial:** agrupación de celdas para almacenar grandes cantidades de información.
+- **Nivel físico:** chip que contiene la matriz y permite comunicarse con otros componentes del computador.
+
+> [!NOTE] Aclaración
+> El Flip-Flop D de la diapositiva es una representación lógica y didáctica de una celda SRAM. En los chips SRAM reales, una celda convencional suele implementarse mediante seis transistores.
+
+> [!SUMMARY] Idea fundamental
+> Una memoria RAM estática está formada por múltiples celdas capaces de almacenar un bit.
+>
+> El bus de direcciones determina dónde se quiere operar, las señales de control determinan qué operación realizar y el bus de datos transporta la información.
+>
+> Las celdas conservan su contenido mientras reciben energía eléctrica, sin necesidad de refresco periódico.
+
 ![[Pasted image 20261208191110.png]]
 
+# Memoria RAM Dinámica (DRAM)
+
+La DRAM (Dynamic Random Access Memory) es un tipo de memoria RAM volátil que almacena información mediante cargas eléctricas en condensadores.
+
+Cada celda de memoria almacena **1 bit de información**.
+
+Su principal característica es que necesita **refrescar periódicamente su contenido**, incluso cuando recibe alimentación eléctrica, debido a que los condensadores pierden su carga con el paso del tiempo.
+
+---
+
+## Organización de la memoria DRAM
+
+La memoria DRAM está organizada en una **matriz de filas y columnas**, donde cada posición representa una celda de memoria.
+
+```text
+                 Columnas
+              C0  C1  C2  C3
+            ┌────────────────┐
+Fila 0      │ 0   1   0   1  │
+Fila 1      │ 1   0   1   0  │
+Fila 2      │ 0   0   1   1  │
+Fila 3      │ 1   1   0   0  │
+            └────────────────┘
+```
+
+Para acceder a un dato almacenado en memoria, se realiza una selección en dos etapas:
+
+1. **RAS (Row Address Strobe):** selección de la fila.
+2. **CAS (Column Address Strobe):** selección de la columna dentro de la fila.
+
+Por ejemplo, si queremos acceder a la fila 2 y columna 3, obtenemos el valor 1.
+
+---
+
+## Operaciones principales
+
+La memoria DRAM realiza tres operaciones fundamentales:
+
+- **Lectura:** recuperar la información almacenada.
+- **Escritura:** almacenar o modificar información.
+- **Refresco:** restaurar periódicamente la información para evitar que se pierda.
+
+---
+
+## Ciclo de Refresco (Refresh)
+
+Los condensadores utilizados por la DRAM pierden gradualmente su carga eléctrica.
+
+Por este motivo, aunque la memoria esté conectada a la alimentación, es necesario restaurar periódicamente su contenido.
+
+El ciclo de refresco consta de tres etapas:
+
+1. **Lectura de fila:** se recupera la información almacenada en una fila.
+2. **Amplificación:** se recuperan los valores originales a partir de las pequeñas señales eléctricas.
+3. **Reescritura:** se restaura la información almacenada.
+
+```mermaid
+flowchart LR
+    A["Lectura de fila"] --> B["Amplificación"]
+    B --> C["Reescritura"]
+```
+
+El refresco se realiza periódicamente, independientemente de si el CPU está utilizando esa información o no.
+
+> [!IMPORTANT]
+> La DRAM necesita refrescar su contenido incluso cuando está encendida.
+>
+> La SRAM conserva su contenido mientras recibe alimentación, sin necesidad de refresco periódico.
+>
+> Ambas pierden su información cuando se corta la alimentación eléctrica.
+
+---
+
+## Controlador de Memoria
+
+El controlador de memoria se encarga de coordinar las operaciones entre el CPU y la memoria DRAM.
+
+Sus funciones principales son:
+
+- Gestionar las solicitudes de lectura y escritura.
+- Coordinar el acceso a las direcciones de memoria.
+- Gestionar los tiempos de acceso.
+- Programar las operaciones de refresco.
+
+```mermaid
+flowchart TD
+    A["CPU"] <--> B["Controlador de memoria"]
+    B <--> C["Memoria DRAM"]
+    C --> D["Matriz de filas y columnas"]
+```
+
+---
+
+## Ventajas y Desventajas
+
+### Ventajas
+
+- Alta densidad de almacenamiento: permite almacenar muchos bits en poco espacio.
+- Bajo costo por bit almacenado.
+- Permite construir memorias de gran capacidad.
+
+### Desventajas
+
+- Mayor latencia que la SRAM.
+- Necesita refresco periódico.
+- Consumo de energía adicional debido al refresco.
+
+---
+
+## Comparación entre SRAM y DRAM
+
+| Característica | SRAM | DRAM |
+|---|---|---|
+| Volátil | Sí | Sí |
+| Refresco periódico | No | Sí |
+| Velocidad | Mayor | Menor |
+| Latencia | Menor | Mayor |
+| Densidad | Menor | Mayor |
+| Costo por bit | Mayor | Menor |
+| Uso principal | Memoria caché | Memoria principal |
+
+> [!SUMMARY] Idea fundamental
+> La DRAM permite almacenar grandes cantidades de información a un costo relativamente bajo, pero tiene una mayor latencia y necesita refrescar periódicamente su contenido.
+>
+> Por esta razón, se utiliza DRAM para la memoria principal y SRAM para la memoria caché, donde se prioriza la velocidad de acceso.
+
 ![[Pasted image 20261208191146.png]]
+
+# Memoria ROM (Read Only Memory)
+
+La ROM es una memoria **no volátil de solo lectura**, es decir, conserva la información almacenada incluso cuando se interrumpe la alimentación eléctrica.
+
+En una ROM convencional, su contenido se define durante la fabricación y no puede modificarse posteriormente.
+
+Su función es almacenar información permanente que el sistema necesita consultar durante su funcionamiento.
+
+---
+
+## Organización de la memoria ROM
+
+La memoria ROM se organiza en posiciones de memoria, donde cada posición almacena una palabra de una determinada cantidad de bits.
+
+En el ejemplo de la diapositiva, tenemos una memoria ROM que almacena **4 palabras de 4 bits cada una**.
+
+| Posición de memoria | Palabra almacenada |
+|---|---|
+| 00 | 0101 |
+| 01 | 1011 |
+| 10 | 1110 |
+| 11 | 0000 |
+
+Cada posición tiene una dirección asociada que permite acceder a la palabra almacenada.
+
+---
+
+## Funcionamiento
+
+Para acceder a la información almacenada en la ROM se utilizan:
+
+- **Entradas de dirección (A0 y A1):** indican la posición de memoria que se quiere leer.
+- **Habilitación:** permite activar el funcionamiento de la memoria.
+- **Decodificador:** selecciona la posición correspondiente a la dirección recibida.
+- **Salidas de datos (Q3, Q2, Q1 y Q0):** devuelven la palabra almacenada en la posición seleccionada.
+
+Por ejemplo, si se solicita leer la posición `10`:
+
+```text
+Dirección solicitada: 10
+         ↓
+Selección de la posición 10
+         ↓
+Palabra almacenada: 1110
+         ↓
+Salida de datos: 1110
+```
+
+La lectura no modifica la información almacenada.
+
+---
+
+## Capacidad de almacenamiento
+
+La cantidad de posiciones de memoria depende de la cantidad de bits utilizados para representar las direcciones.
+
+En el ejemplo de la diapositiva:
+
+```text
+Bits de dirección = 2
+Cantidad de posiciones = 2^2 = 4
+
+Bits por palabra = 4
+
+Capacidad total = 4 × 4 = 16 bits
+```
+
+En general:
+
+```text
+Cantidad de posiciones = 2^N
+
+Capacidad total = 2^N × M
+
+N = Cantidad de bits de dirección
+M = Cantidad de bits por palabra
+```
+
+Por lo tanto, la cantidad de bits de dirección determina cuántas posiciones podemos seleccionar, mientras que la cantidad de bits de salida determina el tamaño de cada palabra.
+
+---
+
+## Características principales
+
+- Es una memoria no volátil.
+- Su contenido es permanente en una ROM convencional.
+- Permite acceder a la información mediante direcciones.
+- No necesita refresco periódico.
+- Se utiliza para almacenar información que no necesita modificarse durante el funcionamiento normal del sistema.
+
+> [!SUMMARY] Idea fundamental
+> La memoria ROM recibe una dirección de memoria y devuelve la palabra almacenada en dicha posición.
+>
+> A diferencia de la RAM, conserva su contenido cuando se corta la alimentación eléctrica y, en su versión convencional, no permite modificar la información almacenada.
+
+
 
 ![[Pasted image 20261208191159.png]]
 
