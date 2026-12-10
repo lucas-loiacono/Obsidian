@@ -1403,9 +1403,268 @@ Por lo tanto, la cantidad de bits de dirección determina cuántas posiciones po
 
 ![[Pasted image 20261208191159.png]]
 
+# Memoria RAM (Random Access Memory)
+
+La memoria RAM almacena temporalmente los datos y las instrucciones con los que está trabajando el procesador.
+
+Es una memoria de **lectura y escritura**, lo que significa que el CPU puede consultar y modificar su contenido durante la ejecución de un programa.
+
+Además, es una memoria volátil, por lo que pierde la información almacenada cuando se interrumpe la alimentación eléctrica.
+
+---
+
+## Tipos de memoria RAM
+
+### SRAM (Static RAM)
+
+La memoria RAM estática mantiene el contenido de cada posición de memoria mientras se mantenga la alimentación eléctrica.
+
+Sus principales características son:
+
+- No necesita refresco periódico.
+- Menor latencia de acceso.
+- Mayor costo por bit almacenado.
+- Menor densidad de almacenamiento.
+- Se utiliza principalmente en las memorias caché.
+
+### DRAM (Dynamic RAM)
+
+La memoria RAM dinámica necesita refrescar periódicamente su contenido para evitar la pérdida de información, incluso cuando recibe alimentación eléctrica.
+
+Sus principales características son:
+
+- Necesita refresco periódico.
+- Mayor latencia de acceso.
+- Menor costo por bit almacenado.
+- Mayor densidad de almacenamiento.
+- Se utiliza principalmente como memoria principal del computador.
+
+---
+
+## Organización de la memoria RAM
+
+Tanto la SRAM como la DRAM se organizan mediante una matriz de celdas de memoria.
+
+Cada celda almacena un bit de información y las celdas se agrupan para formar palabras de memoria.
+
+El acceso a las posiciones de memoria se realiza mediante **decodificadores de direcciones**, que permiten seleccionar la ubicación correspondiente al dato que se quiere leer o escribir.
+
+---
+
+## Conexiones de un chip de memoria RAM
+
+Un chip de memoria RAM cuenta con tres tipos principales de conexiones:
+
+```text
+                    WR
+                     │
+                     ▼
+              ┌──────────────┐
+Direcciones ─►│              │◄──► Datos
+              │  Memory Chip │
+              └──────────────┘
+                     ▲
+                     │
+                    CS
+```
+
+### Bus de direcciones (A0 - Am-1)
+
+Permite indicar la posición de memoria a la que se quiere acceder.
+
+Es unidireccional hacia la memoria.
+
+Si tenemos M bits de dirección:
+
+```text
+Cantidad de posiciones = 2^M
+```
+
+### Bus de datos (D0 - Dw-1)
+
+Permite transportar la información entre la memoria y el procesador.
+
+Es bidireccional porque permite realizar ambas operaciones:
+
+- Lectura: la memoria envía datos.
+- Escritura: la memoria recibe datos.
+
+Si tenemos W bits de datos, cada palabra de memoria tiene W bits.
+
+### Señales de control
+
+- **WR (Write):** indica si se quiere realizar una operación de escritura. En el modelo simplificado, cuando no está activa se realiza una lectura.
+- **CS (Chip Select):** permite seleccionar y habilitar el chip de memoria.
+
+La barra superior que aparece sobre WR y CS indica que son señales activas en bajo, es decir, se activan con un 0 lógico.
+
+---
+
+## Capacidad de almacenamiento
+
+La capacidad de un chip de memoria depende de la cantidad de bits de dirección y del tamaño de cada palabra.
+
+```text
+M = Cantidad de bits de dirección
+W = Cantidad de bits por palabra
+
+Cantidad de posiciones = 2^M
+
+Capacidad total = 2^M × W bits
+```
+
+Por ejemplo, si tenemos 10 bits de dirección y 8 bits de datos:
+
+```text
+Cantidad de posiciones = 2^10 = 1024
+
+Tamaño de cada palabra = 8 bits = 1 byte
+
+Capacidad total = 1024 × 1 byte = 1 KiB
+```
+
+---
+
+## Alteración de datos por radiación
+
+La radiación natural puede provocar alteraciones en los bits almacenados en la memoria.
+
+Una partícula o radiación ionizante puede modificar la carga eléctrica de una celda y provocar un cambio involuntario en el valor almacenado.
+
+```text
+Bit original: 1
+       ↓
+Interacción con radiación
+       ↓
+Bit alterado: 0
+```
+
+Este fenómeno se conoce como **Soft Error**, ya que puede alterar la información sin producir un daño permanente en la memoria.
+
+---
+
+## Comparación entre SRAM y DRAM
+
+| Característica | SRAM | DRAM |
+|---|---|---|
+| Volátil | Sí | Sí |
+| Lectura y escritura | Sí | Sí |
+| Refresco periódico | No | Sí |
+| Latencia | Menor | Mayor |
+| Densidad | Menor | Mayor |
+| Costo por bit | Mayor | Menor |
+| Uso principal | Memoria caché | Memoria principal |
+
+> [!SUMMARY] Idea fundamental
+> La memoria RAM recibe una dirección mediante el bus de direcciones y permite leer o escribir la información correspondiente mediante el bus de datos.
+>
+> La principal diferencia entre SRAM y DRAM es que la SRAM no necesita refresco periódico, mientras que la DRAM sí.
+>
+> La SRAM prioriza la velocidad de acceso y la DRAM prioriza la capacidad de almacenamiento y el costo.
+
 ![[Pasted image 20261208191217.png]]
 
 ![[Pasted image 20261208191232.png]]
+
+# SRAM vs DRAM
+
+La SRAM y la DRAM son dos tipos de memoria RAM volátil. Ambas pierden la información almacenada cuando se interrumpe la alimentación eléctrica, pero se diferencian en la forma de almacenar y mantener los datos.
+
+## SRAM (Static Random Access Memory)
+
+La SRAM utiliza elementos biestables para almacenar cada bit de información.
+
+Se denomina **estática** porque mantiene los datos almacenados mientras recibe alimentación eléctrica, sin necesidad de refrescarlos periódicamente.
+
+### Ventajas
+
+- No necesita refresco periódico.
+- Es más rápida.
+- Tiene menor latencia de acceso.
+
+### Desventajas
+
+- Es más costosa.
+- Cada bit ocupa más espacio físico.
+- Tiene menor densidad de almacenamiento.
+
+Debido a su velocidad, se utiliza principalmente en las memorias caché del procesador (L1, L2 y L3).
+
+---
+
+## DRAM (Dynamic Random Access Memory)
+
+La DRAM almacena cada bit de información mediante una carga eléctrica en un capacitor.
+
+El problema es que los capacitores pierden progresivamente su carga, incluso cuando la memoria recibe alimentación eléctrica.
+
+Por este motivo, necesita realizar un **refresco periódico**, que consiste en restaurar la información almacenada antes de que se pierda.
+
+```text
+Almacenamiento del dato
+          ↓
+Pérdida progresiva de carga
+          ↓
+Refresco del dato
+          ↓
+Restauración de la carga
+          ↓
+Se repite el proceso
+```
+
+### Ventajas
+
+- Es más económica.
+- Cada bit ocupa menos espacio físico.
+- Tiene mayor densidad de almacenamiento.
+- Permite almacenar más información en el mismo espacio físico.
+
+### Desventajas
+
+- Necesita refresco periódico.
+- Es más lenta que la SRAM.
+- Tiene mayor latencia de acceso.
+
+Debido a su capacidad de almacenamiento y menor costo, se utiliza principalmente como memoria principal del computador.
+
+---
+
+## ¿Qué significa mayor densidad?
+
+La densidad de almacenamiento indica cuánta información se puede almacenar en una determinada superficie física del chip.
+
+La DRAM tiene mayor densidad porque sus celdas ocupan menos espacio que las de la SRAM.
+
+Por lo tanto, para una misma superficie de chip, la DRAM permite almacenar una mayor cantidad de bits.
+
+---
+
+## Comparación entre SRAM y DRAM
+
+| Característica | SRAM | DRAM |
+|---|---|---|
+| Tipo | Estática | Dinámica |
+| Almacenamiento | Biestables | Capacitores |
+| Volátil | Sí | Sí |
+| Refresco periódico | No | Sí |
+| Velocidad | Mayor | Menor |
+| Latencia | Menor | Mayor |
+| Costo por bit | Mayor | Menor |
+| Espacio ocupado por bit | Mayor | Menor |
+| Densidad | Menor | Mayor |
+| Uso principal | Memoria caché | Memoria principal |
+
+> [!IMPORTANT] Diferencia fundamental
+> La SRAM mantiene los datos mientras recibe energía, sin necesidad de refresco.
+>
+> La DRAM necesita refrescar periódicamente los datos, incluso mientras recibe energía.
+
+> [!SUMMARY] Resumen
+> - **SRAM:** prioriza la velocidad de acceso.
+> - **DRAM:** prioriza la capacidad de almacenamiento y el bajo costo.
+> - Ambas son memorias volátiles.
+
+
 
 ![[Pasted image 20261208191244.png]]
 
@@ -1419,7 +1678,581 @@ Por lo tanto, la cantidad de bits de dirección determina cuántas posiciones po
 
 ![[Pasted image 20261208193236.png]]
 
+# Organización de Memoria 2-D y 2½-D
+
+La memoria está formada por una gran cantidad de celdas que almacenan información. Para acceder a una posición determinada, es necesario organizar estas celdas y utilizar decodificadores de direcciones.
+
+Los decodificadores reciben una dirección de memoria y habilitan únicamente la posición o el chip correspondiente.
+
+## Organización de Memoria 2-D
+
+En esta organización, la memoria se distribuye en palabras. Cada palabra tiene una dirección y contiene una determinada cantidad de bits.
+
+Un decodificador recibe la dirección de memoria y selecciona únicamente la palabra correspondiente.
+
+### Organización mediante múltiples chips
+
+En el ejemplo de la diapositiva tenemos cuatro chips de memoria de 1 GiB y un bus de direcciones de 32 bits.
+
+La dirección se divide en dos partes:
+
+```text
+ Dirección de memoria (32 bits)
+
+ 31   30   29                         0
+┌─────────┬────────────────────────────┐
+│ A31 A30 │         A29 ... A0         │
+└─────────┴────────────────────────────┘
+   2 bits            30 bits
+      ↓                 ↓
+ Selección del    Dirección interna
+     chip             del chip
+```
+
+- Los 2 bits más significativos (A31 y A30) permiten seleccionar uno de los cuatro chips.
+- Los 30 bits restantes permiten seleccionar una posición dentro del chip elegido.
+
+### Selección del chip
+
+Como tenemos 2 bits para seleccionar el chip, podemos obtener:
+
+```text
+2^2 = 4 chips
+```
+
+| A31 | A30 | Chip seleccionado |
+|---|---|---|
+| 0 | 0 | Chip 1 |
+| 0 | 1 | Chip 2 |
+| 1 | 0 | Chip 3 |
+| 1 | 1 | Chip 4 |
+
+El decodificador activa la señal **CS (Chip Select)** del chip correspondiente.
+
+Todos los chips reciben los 30 bits restantes de la dirección, pero únicamente el chip habilitado responde a la operación de lectura o escritura.
+
+```mermaid
+flowchart TD
+    A["Dirección de 32 bits"] --> B["2 bits superiores"]
+    A --> C["30 bits inferiores"]
+    B --> D["Decodificador"]
+    D --> E["Selección del chip mediante CS"]
+    C --> F["Dirección interna del chip"]
+    E --> G["Posición de memoria"]
+    F --> G
+```
+
+### Capacidad de direccionamiento
+
+Los 30 bits utilizados para el direccionamiento interno permiten representar:
+
+```text
+2^30 = 1.073.741.824 direcciones
+```
+
+Si cada dirección identifica un byte:
+
+```text
+Capacidad de cada chip = 2^30 bytes = 1 GiB
+
+Capacidad total = 4 x 1 GiB = 4 GiB
+```
+
+Los rangos de direcciones quedan distribuidos de la siguiente manera:
+
+| Chip | Dirección inicial | Dirección final |
+|---|---|---|
+| Chip 1 | 0x00000000 | 0x3FFFFFFF |
+| Chip 2 | 0x40000000 | 0x7FFFFFFF |
+| Chip 3 | 0x80000000 | 0xBFFFFFFF |
+| Chip 4 | 0xC0000000 | 0xFFFFFFFF |
+
+> [!NOTE]
+> Se está suponiendo un direccionamiento por byte, como sugieren las capacidades de la diapositiva. El bus de datos de 32 bits permite transferir 4 bytes a la vez, pero eso no significa necesariamente que cada dirección identifique 4 bytes.
+
+---
+
+## Direccionamiento interno de un chip
+
+Una vez seleccionado el chip, es necesario seleccionar una posición dentro de él.
+
+La diapositiva muestra como ejemplo una memoria RAM de 4 x 4:
+
+- 4 palabras almacenadas.
+- 4 bits por palabra.
+- 2 bits de dirección para seleccionar una palabra.
+- 4 líneas de entrada de datos.
+- 4 líneas de salida de datos.
+
+```text
+          Memoria RAM 4 x 4
+
+Dirección       Palabra almacenada
+             ┌────┬────┬────┬────┐
+    00       │ B3 │ B2 │ B1 │ B0 │ Word 0
+             ├────┼────┼────┼────┤
+    01       │ B3 │ B2 │ B1 │ B0 │ Word 1
+             ├────┼────┼────┼────┤
+    10       │ B3 │ B2 │ B1 │ B0 │ Word 2
+             ├────┼────┼────┼────┤
+    11       │ B3 │ B2 │ B1 │ B0 │ Word 3
+             └────┴────┴────┴────┘
+```
+
+La capacidad total de esta memoria es:
+
+```text
+4 palabras x 4 bits = 16 bits
+```
+
+Si se recibe la dirección `10`, el decodificador selecciona la palabra 2 y permite leer o escribir sus 4 bits simultáneamente.
+
+### Problema de la organización 2-D
+
+A medida que aumenta la cantidad de bits de dirección, aumenta considerablemente la cantidad de salidas necesarias en el decodificador.
+
+Por ejemplo:
+
+```text
+2 bits de dirección  → 4 salidas
+4 bits de dirección  → 16 salidas
+6 bits de dirección  → 64 salidas
+10 bits de dirección → 1024 salidas
+```
+
+Para evitar utilizar un único decodificador demasiado grande, se puede dividir el direccionamiento en filas y columnas.
+
+---
+
+# Organización de Memoria 2½-D
+
+En esta organización, las celdas de memoria se distribuyen en una matriz de filas y columnas.
+
+En lugar de utilizar toda la dirección para seleccionar directamente una palabra, se divide la dirección en dos partes:
+
+- Una parte selecciona la fila.
+- Otra parte selecciona la columna.
+
+Para esto se utilizan dos decodificadores:
+
+- Decodificador de filas.
+- Decodificador de columnas.
+
+## División de la dirección
+
+Si tenemos una dirección de n bits y utilizamos una matriz cuadrada:
+
+```text
+Bits para seleccionar fila    = n / 2
+Bits para seleccionar columna = n / 2
+```
+
+Por ejemplo, para una dirección de 6 bits:
+
+```text
+┌────────────┬────────────┐
+│ A2  A1  A0 │ A5  A4  A3 │
+└────────────┴────────────┘
+    3 bits       3 bits
+       ↓            ↓
+     Fila        Columna
+```
+
+Con 3 bits podemos seleccionar 8 filas y con los otros 3 bits podemos seleccionar 8 columnas.
+
+```text
+Cantidad de filas    = 2^3 = 8
+Cantidad de columnas = 2^3 = 8
+
+Total de posiciones = 8 x 8 = 64
+```
+
+## Ejemplo de selección de una posición
+
+Supongamos que queremos acceder a:
+
+```text
+Fila    = 010 = 2
+Columna = 011 = 3
+```
+
+```text
+                Columnas
+           0  1  2  3  4  5  6  7
+
+Fila 0     □  □  □  □  □  □  □  □
+Fila 1     □  □  □  □  □  □  □  □
+Fila 2     □  □  □  ■  □  □  □  □
+Fila 3     □  □  □  □  □  □  □  □
+Fila 4     □  □  □  □  □  □  □  □
+Fila 5     □  □  □  □  □  □  □  □
+Fila 6     □  □  □  □  □  □  □  □
+Fila 7     □  □  □  □  □  □  □  □
+```
+
+La posición seleccionada es la intersección entre la fila 2 y la columna 3.
+
+## Ventaja de utilizar dos decodificadores
+
+Para direccionar 64 posiciones:
+
+### Organización 2-D
+
+```text
+1 decodificador de 6 bits
+2^6 = 64 salidas
+```
+
+### Organización 2½-D
+
+```text
+1 decodificador de filas de 3 bits
+2^3 = 8 salidas
+
+1 decodificador de columnas de 3 bits
+2^3 = 8 salidas
+
+Total = 8 + 8 = 16 salidas
+```
+
+Se pueden direccionar las mismas 64 posiciones utilizando decodificadores más pequeños.
+
+---
+
+## ¿Por qué se denomina 2½-D?
+
+La memoria no necesariamente almacena un único bit en cada posición seleccionada.
+
+Si cada palabra tiene 8 bits, podemos representar la memoria como 8 matrices superpuestas.
+
+Cada matriz almacena uno de los bits de la palabra.
+
+```text
+Matriz 0 → Bit 0
+Matriz 1 → Bit 1
+Matriz 2 → Bit 2
+Matriz 3 → Bit 3
+Matriz 4 → Bit 4
+Matriz 5 → Bit 5
+Matriz 6 → Bit 6
+Matriz 7 → Bit 7
+```
+
+Cuando se selecciona una fila y una columna, se selecciona simultáneamente la misma posición en todas las matrices.
+
+```text
+Selección de fila y columna
+             ↓
+    B7 B6 B5 B4 B3 B2 B1 B0
+             ↓
+      Palabra de 8 bits
+```
+
+Se considera una tercera dimensión porque los bits de una palabra se encuentran distribuidos en diferentes planos, pero no se necesita una tercera dirección para seleccionarlos.
+
+Todos los bits de la palabra se seleccionan simultáneamente.
+
+---
+
+## Multiplexado de direcciones en el tiempo
+
+Otra característica que muestra la diapositiva es que se pueden utilizar los mismos pines físicos para enviar la dirección de la fila y de la columna.
+
+En lugar de enviar los 6 bits simultáneamente mediante 6 pines, se utilizan 3 pines en dos momentos diferentes.
+
+### Primer momento
+
+Se envían los bits correspondientes a la fila.
+
+La memoria selecciona la fila y conserva su selección.
+
+### Segundo momento
+
+Se utilizan los mismos pines para enviar los bits correspondientes a la columna.
+
+La memoria selecciona la columna y obtiene la posición solicitada.
+
+```text
+                 Mismos 3 pines
+
+Tiempo 1  →  010  →  Selección de fila
+Tiempo 2  →  011  →  Selección de columna
+                           ↓
+                    Posición (2,3)
+```
+
+Esto se denomina **multiplexado en el tiempo**, porque se utilizan las mismas líneas físicas para transmitir información diferente en distintos momentos.
+
+```mermaid
+flowchart TD
+    A["Dirección de memoria"] --> B["Enviar bits de fila"]
+    B --> C["Guardar selección de fila"]
+    C --> D["Enviar bits de columna por los mismos pines"]
+    D --> E["Seleccionar columna"]
+    E --> F["Leer o escribir la palabra"]
+```
+
+### Ventajas del multiplexado
+
+- Menor cantidad de pines de dirección.
+- Menor cantidad de conexiones físicas.
+- Permite fabricar chips de memoria con mayor capacidad sin aumentar tanto la cantidad de pines.
+
+---
+
+## Acceso a palabras sucesivas
+
+Otra ventaja es que, una vez seleccionada una fila, se puede mantener activa y acceder a diferentes columnas sin volver a seleccionar la fila.
+
+Por ejemplo:
+
+```text
+Primer acceso  → Fila 2, Columna 0
+Segundo acceso → Fila 2, Columna 1
+Tercer acceso  → Fila 2, Columna 2
+Cuarto acceso  → Fila 2, Columna 3
+```
+
+La fila permanece seleccionada y únicamente cambia la columna.
+
+Esto permite reducir el tiempo de acceso a palabras sucesivas, siempre que pertenezcan a la misma fila.
+
+---
+
+## Comparación entre organización 2-D y 2½-D
+
+| Característica | 2-D | 2½-D |
+|---|---|---|
+| Selección interna | Directa por palabra | Por fila y columna |
+| Decodificadores internos | Uno | Dos |
+| Tamaño de los decodificadores | Mayor | Menor |
+| Multiplexado de direcciones | No en el modelo mostrado | Posible |
+| Pines de dirección | Mayor cantidad | Menor cantidad con multiplexado |
+| Acceso a palabras de una misma fila | Selección individual | Permite reutilizar la fila |
+
+> [!IMPORTANT] Diferencia fundamental
+> En la organización 2-D se utiliza la dirección para seleccionar directamente una palabra.
+>
+> En la organización 2½-D se divide la dirección en fila y columna, seleccionando la palabra mediante la intersección de ambas.
+
+> [!SUMMARY] Resumen
+> - **Decodificador:** selecciona el chip o la posición de memoria correspondiente.
+> - **CS:** habilita un chip de memoria.
+> - **2-D:** direccionamiento directo de palabras.
+> - **2½-D:** direccionamiento mediante filas y columnas.
+> - **Tercera dimensión:** permite seleccionar simultáneamente todos los bits de una palabra.
+> - **Multiplexado en el tiempo:** reutiliza los mismos pines para enviar la fila y la columna.
+> - **Accesos sucesivos:** permiten reutilizar una fila previamente seleccionada.
+
+
+
 ![[Pasted image 20261208194008.png]]
+
+# Organización de Memoria: Mapeo dentro del módulo DRAM
+
+## Arquitectura multibanco
+
+Un módulo de memoria RAM está compuesto por varios chips de memoria.
+
+La arquitectura multibanco permite distribuir la información en diferentes bancos de memoria, en lugar de almacenarla en una única matriz de gran tamaño.
+
+Para acceder a una posición de memoria, la dirección se divide en tres campos:
+
+- **Banco:** identifica el banco de memoria al que se quiere acceder.
+- **Fila:** identifica la fila dentro del banco seleccionado.
+- **Columna:** identifica la columna dentro de la fila seleccionada.
+
+```text
+          Dirección de memoria
+
+┌──────────┬──────────────┬──────────────┐
+│   Banco  │     Fila     │   Columna    │
+└──────────┴──────────────┴──────────────┘
+      ↓            ↓              ↓
+ Seleccionar   Seleccionar    Seleccionar
+    banco          fila         columna
+```
+
+Es una extensión de la organización 2½-D que vimos anteriormente, pero ahora también necesitamos seleccionar el banco de memoria.
+
+---
+
+## Ejemplo de la diapositiva
+
+Tenemos un módulo de memoria compuesto por 4 bancos de 8 bits cada uno.
+
+```text
+Cantidad de bancos = 4
+Capacidad de cada banco = 8 bits
+
+Capacidad total = 4 x 8 = 32 bits
+```
+
+Cada banco está organizado en una matriz de 2 filas y 4 columnas.
+
+```text
+         Banco 0                  Banco 1
+
+       00 01 10 11              00 01 10 11
+     ┌─────────────┐          ┌─────────────┐
+   0 │  0  1  2  3 │        0 │  8  9 10 11 │
+   1 │  4  5  6  7 │        1 │ 12 13 14 15 │
+     └─────────────┘          └─────────────┘
+
+         Banco 2                  Banco 3
+
+       00 01 10 11              00 01 10 11
+     ┌─────────────┐          ┌─────────────┐
+   0 │ 16 17 18 19 │        0 │ 24 25 26 27 │
+   1 │ 20 21 22 23 │        1 │ 28 29 30 31 │
+     └─────────────┘          └─────────────┘
+```
+
+Los números del 0 al 31 representan las posiciones de memoria, no los valores almacenados.
+
+Cada posición almacena un bit.
+
+## Cantidad de bits de dirección
+
+Como tenemos 32 posiciones de memoria, necesitamos 5 bits para direccionarlas.
+
+```text
+2^5 = 32 posiciones
+```
+
+Estos 5 bits se distribuyen de la siguiente manera:
+
+| Campo | Cantidad de opciones | Bits necesarios |
+|---|---:|---:|
+| Banco | 4 | 2 |
+| Fila | 2 | 1 |
+| Columna | 4 | 2 |
+| Total | 32 posiciones | 5 |
+
+Por lo tanto, la estructura de la dirección es:
+
+```text
+      Dirección de 5 bits
+
+      4   3     2     1   0
+    ┌────────┬─────┬────────┐
+    │ Banco  │Fila │Columna │
+    └────────┴─────┴────────┘
+      2 bits  1 bit  2 bits
+```
+
+---
+
+## Ejemplo de acceso a memoria
+
+Supongamos que queremos acceder a la posición de memoria 22.
+
+Primero convertimos la dirección a binario:
+
+```text
+22 decimal = 10110 binario
+```
+
+Luego dividimos la dirección en sus tres campos:
+
+```text
+┌────────┬──────┬─────────┐
+│   10   │  1   │   10    │
+└────────┴──────┴─────────┘
+  Banco    Fila   Columna
+    2        1       2
+```
+
+### Paso 1: Seleccionar el banco
+
+Los primeros 2 bits son `10`.
+
+```text
+10 binario = 2 decimal
+```
+
+Se selecciona el banco 2.
+
+### Paso 2: Seleccionar la fila
+
+El siguiente bit es `1`.
+
+Se selecciona la fila 1 dentro del banco 2.
+
+### Paso 3: Seleccionar la columna
+
+Los últimos 2 bits son `10`.
+
+```text
+10 binario = 2 decimal
+```
+
+Se selecciona la columna 2.
+
+```text
+              Banco 2
+
+           Columnas
+         00  01  10  11
+       ┌─────────────────┐
+Fila 0 │ 16  17  18  19  │
+Fila 1 │ 20  21 [22] 23  │
+       └─────────────────┘
+```
+
+De esta manera, se accede a la posición de memoria 22.
+
+## Funcionamiento general
+
+```mermaid
+flowchart TD
+    A["Dirección de memoria: 10110"]
+    A --> B["Banco: 10"]
+    A --> C["Fila: 1"]
+    A --> D["Columna: 10"]
+    B --> E["Banco 2"]
+    C --> F["Fila 1"]
+    D --> G["Columna 2"]
+    E --> H["Posición de memoria 22"]
+    F --> H
+    G --> H
+    H --> I["Lectura o escritura del bit"]
+```
+
+La dirección de memoria contiene toda la información necesaria para localizar una posición. No es necesario enviar tres direcciones independientes, sino interpretar los distintos campos de una misma dirección.
+
+---
+
+## Diferencia con la organización 2½-D
+
+En la organización anterior solamente necesitábamos seleccionar una fila y una columna dentro de una matriz.
+
+```text
+Organización 2½-D:
+
+Dirección → Fila + Columna
+```
+
+En la arquitectura multibanco tenemos varias matrices, por lo que también debemos identificar en cuál de ellas se encuentra la información.
+
+```text
+Arquitectura multibanco:
+
+Dirección → Banco + Fila + Columna
+```
+
+> [!NOTE]
+> La diapositiva utiliza un modelo simplificado en el que cada banco se asocia a un chip. En las memorias DRAM reales, un mismo chip puede contener varios bancos internos.
+
+> [!SUMMARY] Resumen
+> La arquitectura multibanco divide la memoria en varios bancos, cada uno organizado en filas y columnas.
+>
+> Para acceder a una posición de memoria:
+> 1. Se selecciona el banco.
+> 2. Se selecciona la fila dentro del banco.
+> 3. Se selecciona la columna dentro de la fila.
+>
+> Los tres campos forman parte de una misma dirección de memoria.
 
 ![[Pasted image 20261208231147.png]]
 
