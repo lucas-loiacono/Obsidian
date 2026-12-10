@@ -3132,10 +3132,1384 @@ El rendimiento de cada algoritmo depende del patrón de accesos a memoria. LFU n
 
 ![[Pasted image 20261208231404.png]]
 
+# Asignación Directa de Memoria Caché
+
+La **asignación directa**, también llamada mapeo directo, es una técnica de organización de la memoria caché en la cual cada bloque de la memoria principal (RAM) tiene una única línea de caché en la que puede almacenarse.
+
+A diferencia de la asignación completamente asociativa, un bloque no puede almacenarse en cualquier línea disponible.
+
+Varios bloques de RAM pueden tener asignada la misma línea de caché, pero solamente uno de ellos puede estar almacenado en esa línea a la vez.
+
+---
+
+## Asignación de bloques a líneas
+
+Para determinar en qué línea de caché debe almacenarse un bloque de RAM, se utiliza la operación módulo (resto de la división).
+
+```text
+Línea de caché = Número de bloque MOD Cantidad de líneas
+```
+
+Por ejemplo, supongamos que tenemos una caché de 4 líneas y una memoria RAM de 16 bloques.
+
+```text
+Memoria RAM                 Memoria Caché
+
+Bloque 0  ──────┐
+Bloque 4  ──────┤
+Bloque 8  ──────┼─────────► Línea 0
+Bloque 12 ──────┘
+
+Bloque 1  ──────┐
+Bloque 5  ──────┤
+Bloque 9  ──────┼─────────► Línea 1
+Bloque 13 ──────┘
+
+Bloque 2  ──────┐
+Bloque 6  ──────┤
+Bloque 10 ──────┼─────────► Línea 2
+Bloque 14 ──────┘
+
+Bloque 3  ──────┐
+Bloque 7  ──────┤
+Bloque 11 ──────┼─────────► Línea 3
+Bloque 15 ──────┘
+```
+
+Por ejemplo, si queremos almacenar el bloque 9:
+
+```text
+9 MOD 4 = 1
+```
+
+Por lo tanto, el bloque 9 solamente puede almacenarse en la línea 1.
+
+Si posteriormente queremos almacenar el bloque 5:
+
+```text
+5 MOD 4 = 1
+```
+
+También debe almacenarse en la línea 1, reemplazando al bloque 9.
+
+Esto ocurre incluso si las demás líneas de caché están vacías.
+
+> [!IMPORTANT]
+> En la asignación directa, cada bloque de RAM tiene una única línea de caché asignada, pero cada línea puede tener múltiples bloques de RAM asociados.
+
+---
+
+# División de la dirección de memoria
+
+En la asignación directa, la dirección de memoria se divide en tres campos:
+
+```text
+┌────────────────┬────────────────┬──────────────┐
+│      Tag       │     Índice     │    Offset    │
+└────────────────┴────────────────┴──────────────┘
+ Identifica cuál   Selecciona la    Selecciona el
+ bloque ocupa      línea de caché   byte dentro
+ la línea                           del bloque
+```
+
+## Índice (Index)
+
+Es el campo que indica directamente en qué línea de caché debe encontrarse el bloque solicitado.
+
+Por ejemplo, si la caché tiene 4 líneas:
+
+```text
+4 = 2^2
+
+Índice = 2 bits
+```
+
+Las posibles combinaciones son:
+
+| Índice | Línea de caché |
+|---|---|
+| 00 | Línea 0 |
+| 01 | Línea 1 |
+| 10 | Línea 2 |
+| 11 | Línea 3 |
+
+Gracias al índice, la caché no necesita buscar en todas sus líneas.
+
+## Tag (Etiqueta)
+
+Identifica cuál de todos los bloques de RAM asociados a una misma línea se encuentra actualmente almacenado.
+
+Por ejemplo, los bloques 1, 5, 9 y 13 tienen asignada la línea 1.
+
+El índice permite seleccionar esa línea, pero no permite saber cuál de esos cuatro bloques está almacenado.
+
+Para distinguirlos se utiliza el Tag.
+
+En conjunto, el Tag y el Índice identifican de manera única al bloque de RAM.
+
+## Offset (Desplazamiento)
+
+Indica qué byte se quiere acceder dentro del bloque almacenado.
+
+Por ejemplo, si cada bloque contiene 4 bytes:
+
+```text
+Offset = 2 bits
+
+Offset:    00    01    10    11
+         ┌─────┬─────┬─────┬─────┐
+Datos:   │ 10  │ 20  │ 30  │ 40  │
+         └─────┴─────┴─────┴─────┘
+```
+
+Si el Offset es 10, se selecciona el valor 30.
+
+> [!IMPORTANT]
+> - Índice: ¿En qué línea de caché debo buscar?
+> - Tag: ¿Es el bloque que estoy buscando?
+> - Offset: ¿Qué byte necesito dentro del bloque?
+
+---
+
+# Estructura de una línea de caché
+
+Cada línea de caché tiene la siguiente estructura:
+
+```text
+┌───────┬───────┬──────────┬──────────────────┐
+│ Valid │ Dirty │   Tag    │ Bloque de datos  │
+└───────┴───────┴──────────┴──────────────────┘
+```
+
+## Valid (Bit de validez)
+
+Indica si la línea contiene información válida.
+
+- V = 0: la línea no contiene un bloque válido.
+- V = 1: la línea contiene un bloque válido.
+
+## Dirty (Bit de modificación)
+
+Indica si el bloque fue modificado en la caché y todavía no se actualizaron esas modificaciones en la RAM.
+
+- D = 0: no existen modificaciones pendientes.
+- D = 1: existen modificaciones pendientes.
+
+Si se utiliza la política Write-Back y se reemplaza un bloque con Dirty = 1, primero debe escribirse su contenido actualizado en la RAM.
+
+## Tag
+
+Identifica cuál de los bloques asociados a esa línea se encuentra almacenado.
+
+## Bloque de datos
+
+Contiene los datos traídos desde la memoria principal.
+
+> [!NOTE]
+> Ni el Índice ni el Offset se almacenan dentro de la línea.
+>
+> El Índice está determinado por la posición de la propia línea dentro de la caché, mientras que el Offset permite seleccionar un byte de su contenido.
+
+---
+
+# Ejemplo de las primeras dos diapositivas
+
+Tenemos un sistema con las siguientes características:
+
+- Direcciones de memoria de 32 bits.
+- Memoria principal de 4 GiB.
+- Memoria direccionable por byte.
+- Bloques de 32 bytes.
+- Caché de 2^14 líneas.
+- Un bit Valid por línea.
+- Un bit Dirty por línea.
+
+## 1. Cantidad de bloques de RAM
+
+La memoria principal tiene una capacidad de:
+
+```text
+2^32 bytes = 4 GiB
+```
+
+Cada bloque contiene:
+
+```text
+32 bytes = 2^5 bytes
+```
+
+Por lo tanto:
+
+```text
+Cantidad de bloques = Tamaño RAM / Tamaño bloque
+
+Cantidad de bloques = 2^32 / 2^5
+
+Cantidad de bloques = 2^27
+
+Cantidad de bloques = 134.217.728
+```
+
+## 2. Cantidad de bits del Offset
+
+Como cada bloque contiene 32 bytes:
+
+```text
+32 = 2^5
+
+Offset = 5 bits
+```
+
+## 3. Cantidad de bits del Índice
+
+La caché posee:
+
+```text
+2^14 = 16.384 líneas
+```
+
+Por lo tanto, necesitamos 14 bits para seleccionar cualquiera de esas líneas.
+
+```text
+Índice = 14 bits
+```
+
+## 4. Cantidad de bits del Tag
+
+La dirección completa tiene 32 bits.
+
+```text
+Tag = Dirección - Índice - Offset
+
+Tag = 32 - 14 - 5
+
+Tag = 13 bits
+```
+
+La dirección queda dividida de la siguiente manera:
+
+```text
+              Dirección de 32 bits
+
+┌────────────────┬────────────────┬────────────┐
+│      Tag       │     Índice     │   Offset   │
+│    13 bits     │    14 bits     │   5 bits   │
+└────────────────┴────────────────┴────────────┘
+
+13 + 14 + 5 = 32 bits
+```
+
+A diferencia de la asignación completamente asociativa, ahora el Tag solamente necesita 13 bits en lugar de 27, porque los otros 14 bits se utilizan para identificar directamente la línea de caché.
+
+## 5. Cantidad de bloques asociados a cada línea
+
+Tenemos 2^27 bloques de RAM y 2^14 líneas de caché.
+
+```text
+Bloques por línea = 2^27 / 2^14
+
+Bloques por línea = 2^13
+
+Bloques por línea = 8.192
+```
+
+Esto significa que cada línea de caché tiene 8.192 posibles bloques de RAM asociados.
+
+Por ejemplo:
+
+```text
+Bloque 0      MOD 16384 = 0
+Bloque 16384  MOD 16384 = 0
+Bloque 32768  MOD 16384 = 0
+Bloque 49152  MOD 16384 = 0
+```
+
+Todos estos bloques deben almacenarse en la línea 0, pero solamente uno puede estar almacenado a la vez.
+
+Los 13 bits del Tag permiten distinguir entre los 8.192 bloques asociados a cada línea.
+
+## 6. Tamaño de cada línea de caché
+
+Cada bloque contiene 32 bytes de datos:
+
+```text
+32 x 8 = 256 bits
+```
+
+Además, cada línea almacena el Tag y los bits de control.
+
+```text
+┌────────┬────────┬──────────┬───────────────┐
+│ Valid  │ Dirty  │   Tag    │     Datos     │
+│ 1 bit  │ 1 bit  │ 13 bits  │   256 bits    │
+└────────┴────────┴──────────┴───────────────┘
+```
+
+Por lo tanto:
+
+```text
+Tamaño de una línea = 1 + 1 + 13 + 256
+
+Tamaño de una línea = 271 bits
+```
+
+## 7. Tamaño total de la memoria caché
+
+```text
+Tamaño total = Cantidad de líneas x Tamaño de línea
+
+Tamaño total = 2^14 x 271
+
+Tamaño total = 4.440.064 bits
+
+Tamaño total = 555.008 bytes
+
+Tamaño total = 542 KiB
+```
+
+Si solamente contamos la capacidad de almacenamiento de datos:
+
+```text
+Capacidad = 2^14 x 32 bytes
+
+Capacidad = 524.288 bytes
+
+Capacidad = 512 KiB
+```
+
+| Componente | Tamaño |
+|---|---:|
+| Datos | 512 KiB |
+| Tags | 26 KiB |
+| Bits Valid | 2 KiB |
+| Bits Dirty | 2 KiB |
+| Total | 542 KiB |
+
+> [!WARNING]
+> Las primeras dos diapositivas presentan errores en el cálculo del tamaño total de la caché.
+>
+> El resultado correcto, utilizando los parámetros indicados, es 4.440.064 bits, equivalentes a 542 KiB.
+
+---
+
+# Funcionamiento de la asignación directa
+
+La tercera diapositiva utiliza otro ejemplo con diferentes parámetros:
+
+- Direcciones de 32 bits.
+- Caché de 64 líneas.
+- Bloques de 16 bytes.
+
+Por lo tanto:
+
+```text
+Offset = 4 bits
+Índice = 6 bits
+Tag = 32 - 6 - 4 = 22 bits
+```
+
+## Paso 1: Solicitud de la CPU
+
+La CPU solicita una dirección de memoria para realizar una lectura o escritura.
+
+## Paso 2: División de la dirección
+
+La dirección se divide en Tag, Índice y Offset.
+
+```text
+┌────────────────┬────────────────┬────────────┐
+│      Tag       │     Índice     │   Offset   │
+│    22 bits     │     6 bits     │   4 bits   │
+└────────────────┴────────────────┴────────────┘
+```
+
+## Paso 3: Selección de la línea
+
+La caché utiliza el Índice para acceder directamente a la línea correspondiente.
+
+No necesita recorrer ni comparar todas las líneas de caché.
+
+## Paso 4: Comparación del Tag
+
+Una vez seleccionada la línea, se comprueba:
+
+- Si el bit Valid es igual a 1.
+- Si el Tag almacenado coincide con el Tag solicitado.
+
+Si ambas condiciones se cumplen, ocurre un Cache Hit.
+
+En caso contrario, ocurre un Cache Miss.
+
+## Paso 5: Cache Hit (Acierto)
+
+El bloque solicitado se encuentra almacenado en la línea correspondiente.
+
+Se utiliza el Offset para seleccionar el dato dentro del bloque.
+
+Si la operación es una lectura, el dato se entrega directamente a la CPU sin necesidad de acceder a la RAM.
+
+Si es una escritura con política Write-Back, se modifica el dato y se establece Dirty = 1.
+
+## Paso 6: Cache Miss (Fallo)
+
+El bloque solicitado no se encuentra almacenado en la línea correspondiente.
+
+En ese caso:
+
+1. Se verifica si la línea contiene un bloque válido.
+2. Si contiene un bloque válido con Dirty = 1, se escribe ese bloque en la RAM.
+3. Se trae el nuevo bloque desde la memoria principal.
+4. Se almacena en la línea indicada por el Índice.
+5. Se actualiza el Tag.
+6. Se establece Valid = 1 y Dirty = 0.
+7. Se realiza la operación solicitada.
+
+Si la solicitud era una escritura y se utiliza Write-Back con carga del bloque ante un fallo, Dirty pasa a 1 después de modificar el dato.
+
+> [!IMPORTANT]
+> A diferencia de la asignación asociativa, no es necesario utilizar algoritmos de reemplazo como LRU, FIFO o LFU.
+>
+> El Índice ya determina qué línea debe reemplazarse.
+
+## Diagrama de funcionamiento
+
+```mermaid
+flowchart TD
+    A["CPU solicita una dirección"] --> B["Separar Tag, Índice y Offset"]
+    B --> C["Seleccionar línea mediante Índice"]
+    C --> D{"¿Valid = 1 y Tag coincide?"}
+    D -->|Sí| E["Cache Hit"]
+    E --> F["Seleccionar dato mediante Offset"]
+    D -->|No| G["Cache Miss"]
+    G --> H{"¿Bloque válido con Dirty = 1?"}
+    H -->|Sí| I["Escribir bloque anterior en RAM"]
+    H -->|No| J["Traer nuevo bloque de RAM"]
+    I --> J
+    J --> K["Almacenar en línea indicada por Índice"]
+    K --> L["Actualizar Tag, Valid y Dirty"]
+    L --> F
+    F --> M["Realizar lectura o escritura"]
+```
+
+---
+
+# Conflictos de asignación
+
+La principal desventaja de la asignación directa es que varios bloques pueden competir por la misma línea de caché.
+
+Supongamos una caché de 4 líneas y los siguientes accesos de la CPU:
+
+```text
+Bloque 0 → Bloque 4 → Bloque 0 → Bloque 4
+```
+
+Ambos bloques tienen asignada la línea 0.
+
+```text
+0 MOD 4 = 0
+4 MOD 4 = 0
+```
+
+Inicialmente, la caché está vacía.
+
+### Primer acceso: Bloque 0
+
+Se produce un Cache Miss y se carga el bloque 0.
+
+```text
+Línea 0: Bloque 0
+Línea 1: Vacía
+Línea 2: Vacía
+Línea 3: Vacía
+```
+
+### Segundo acceso: Bloque 4
+
+Se produce un Cache Miss y se reemplaza el bloque 0 por el bloque 4.
+
+```text
+Línea 0: Bloque 4
+Línea 1: Vacía
+Línea 2: Vacía
+Línea 3: Vacía
+```
+
+### Tercer acceso: Bloque 0
+
+Se produce nuevamente un Cache Miss y se reemplaza el bloque 4.
+
+```text
+Línea 0: Bloque 0
+Línea 1: Vacía
+Línea 2: Vacía
+Línea 3: Vacía
+```
+
+### Cuarto acceso: Bloque 4
+
+Se produce otro Cache Miss y se reemplaza el bloque 0.
+
+```text
+Línea 0: Bloque 4
+Línea 1: Vacía
+Línea 2: Vacía
+Línea 3: Vacía
+```
+
+Resultado:
+
+```text
+Accesos: 4
+Cache Hit: 0
+Cache Miss: 4
+```
+
+Aunque existen tres líneas disponibles, los bloques 0 y 4 no pueden almacenarse simultáneamente porque ambos tienen asignada la misma línea.
+
+Los fallos posteriores provocados por esta competencia se denominan **fallos por conflicto (Conflict Misses)**.
+
+---
+
+# Ventajas y desventajas
+
+## Ventajas
+
+- Menor complejidad de hardware.
+- Menor costo de implementación.
+- Menor cantidad de bits necesarios para el Tag.
+- No requiere comparar los Tags de todas las líneas.
+- No requiere algoritmos de reemplazo.
+- Acceso rápido a la línea mediante el Índice.
+
+## Desventajas
+
+- Cada bloque solamente puede almacenarse en una línea específica.
+- Menor flexibilidad que la asignación asociativa.
+- Pueden producirse fallos frecuentes por conflictos de asignación.
+- Pueden existir líneas vacías mientras otras se reemplazan constantemente.
+
+---
+
+# Comparación con la asignación asociativa
+
+| Característica | Asociativa | Directa |
+|---|---|---|
+| Ubicación de un bloque | Cualquier línea | Una línea fija |
+| Dirección | Tag + Offset | Tag + Índice + Offset |
+| Búsqueda | Todos los Tags en paralelo | Una única línea |
+| Comparadores de Tag | Múltiples | Uno para la línea seleccionada |
+| Algoritmo de reemplazo | Necesario | No necesario |
+| Complejidad | Mayor | Menor |
+| Fallos por conflicto | No presenta | Sí presenta |
+| Flexibilidad | Alta | Baja |
+
+Para el ejemplo de las diapositivas, ambas cachés tienen la misma capacidad de datos, pero diferentes tamaños de almacenamiento total.
+
+| Componente | Asociativa | Directa |
+|---|---:|---:|
+| Tag | 27 bits | 13 bits |
+| Índice | No utiliza | 14 bits |
+| Offset | 5 bits | 5 bits |
+| Tamaño de línea | 285 bits | 271 bits |
+| Capacidad de datos | 512 KiB | 512 KiB |
+| Tamaño total calculado | 570 KiB | 542 KiB |
+
+La asignación directa necesita menos espacio para almacenar los Tags porque parte de la identificación del bloque está determinada por la propia posición de la línea.
+
+---
+
+# Fórmulas generales
+
+```text
+Cantidad de bloques RAM = Tamaño RAM / Tamaño bloque
+
+Cantidad de líneas = Capacidad de datos caché / Tamaño bloque
+
+Línea asignada = Número de bloque MOD Cantidad de líneas
+
+Offset = log2(Tamaño bloque en bytes)
+
+Índice = log2(Cantidad de líneas)
+
+Tag = Bits dirección - Índice - Offset
+
+Bloques por línea = Cantidad bloques RAM / Cantidad líneas
+
+Tamaño línea = Valid + Dirty + Tag + Bits de datos
+
+Tamaño total = Cantidad de líneas x Tamaño línea
+```
+
+Estas fórmulas suponen una memoria direccionable por byte y tamaños de bloque y cantidades de líneas que son potencias de 2.
+
+---
+
+> [!SUMMARY] Resumen
+> La asignación directa establece una única línea de caché para cada bloque de memoria RAM.
+>
+> La dirección se divide en tres campos:
+>
+> - **Tag:** permite verificar si el bloque almacenado es el solicitado.
+> - **Índice:** selecciona directamente la línea de caché.
+> - **Offset:** selecciona el byte dentro del bloque.
+>
+> Su principal ventaja es que no necesita buscar en todas las líneas ni utilizar algoritmos de reemplazo.
+>
+> Su principal desventaja es que dos bloques asociados a la misma línea no pueden coexistir en la caché, incluso cuando existen otras líneas disponibles.
+
+
 ![[Pasted image 20261208231418.png]]
 
 ![[Pasted image 20261208231428.png]]
 
+# Asignación Asociativa por Conjuntos de Memoria Caché
+
+La **asignación asociativa por conjuntos** (Set-Associative Mapping) es una técnica de organización de la memoria caché que combina la simplicidad de la asignación directa con la flexibilidad de la asignación completamente asociativa.
+
+La memoria caché se divide en **conjuntos (sets)**, y cada conjunto contiene varias líneas de caché, denominadas **vías (ways)**.
+
+Cada bloque de la memoria RAM tiene asignado un único conjunto, pero puede almacenarse en cualquiera de las líneas que pertenecen a ese conjunto.
+
+Es decir:
+
+- No puede almacenarse en cualquier línea de la caché, como en la asignación completamente asociativa.
+- No está limitado a una única línea, como en la asignación directa.
+- Puede almacenarse en cualquiera de las líneas de su conjunto asignado.
+
+---
+
+## Organización de la memoria caché
+
+Supongamos que tenemos una memoria caché de 8 líneas, organizada en 4 conjuntos de 2 vías.
+
+```text
+         Memoria Caché
+
+              Vía 0       Vía 1
+           ┌──────────┬──────────┐
+Conjunto 0 │ Línea 0  │ Línea 1  │
+           ├──────────┼──────────┤
+Conjunto 1 │ Línea 2  │ Línea 3  │
+           ├──────────┼──────────┤
+Conjunto 2 │ Línea 4  │ Línea 5  │
+           ├──────────┼──────────┤
+Conjunto 3 │ Línea 6  │ Línea 7  │
+           └──────────┴──────────┘
+```
+
+Cada conjunto tiene dos líneas disponibles para almacenar bloques.
+
+A esta organización se la denomina **caché asociativa por conjuntos de 2 vías** (2-Way Set-Associative Cache).
+
+También pueden existir cachés de 4, 8, 16 vías, etc.
+
+```text
+Cantidad de líneas = Cantidad de conjuntos x Cantidad de vías
+```
+
+---
+
+# Asignación de bloques a conjuntos
+
+Al igual que en la asignación directa, se utiliza la operación módulo para determinar dónde debe almacenarse un bloque.
+
+La diferencia es que ahora se calcula el conjunto y no la línea.
+
+```text
+Conjunto = Número de bloque MOD Cantidad de conjuntos
+```
+
+Supongamos una RAM de 16 bloques y una caché de 4 conjuntos de 2 vías.
+
+```text
+Memoria RAM                  Memoria Caché
+
+Bloque 0  ───┐
+Bloque 4  ───┤               ┌─────────┬─────────┐
+Bloque 8  ───┼─────────────► │ Línea 0 │ Línea 1 │ Conjunto 0
+Bloque 12 ───┘               └─────────┴─────────┘
+
+Bloque 1  ───┐
+Bloque 5  ───┤               ┌─────────┬─────────┐
+Bloque 9  ───┼─────────────► │ Línea 2 │ Línea 3 │ Conjunto 1
+Bloque 13 ───┘               └─────────┴─────────┘
+
+Bloque 2  ───┐
+Bloque 6  ───┤               ┌─────────┬─────────┐
+Bloque 10 ───┼─────────────► │ Línea 4 │ Línea 5 │ Conjunto 2
+Bloque 14 ───┘               └─────────┴─────────┘
+
+Bloque 3  ───┐
+Bloque 7  ───┤               ┌─────────┬─────────┐
+Bloque 11 ───┼─────────────► │ Línea 6 │ Línea 7 │ Conjunto 3
+Bloque 15 ───┘               └─────────┴─────────┘
+```
+
+Por ejemplo, si queremos almacenar el bloque 9:
+
+```text
+9 MOD 4 = 1
+```
+
+El bloque 9 debe almacenarse en el conjunto 1, pero puede ocupar cualquiera de sus dos líneas.
+
+Si posteriormente queremos almacenar el bloque 5:
+
+```text
+5 MOD 4 = 1
+```
+
+También debe almacenarse en el conjunto 1.
+
+Sin embargo, no es necesario reemplazar al bloque 9 si todavía existe una línea disponible.
+
+```text
+              Vía 0       Vía 1
+           ┌──────────┬──────────┐
+Conjunto 1 │ Bloque 9 │ Bloque 5 │
+           └──────────┴──────────┘
+```
+
+Ambos bloques pueden coexistir dentro del mismo conjunto.
+
+> [!IMPORTANT]
+> Cada bloque tiene un único conjunto asignado, pero puede almacenarse en cualquiera de las vías de ese conjunto.
+
+---
+
+# División de la dirección de memoria
+
+La dirección de memoria se divide en tres campos:
+
+```text
+┌────────────────┬────────────────┬──────────────┐
+│      Tag       │    Conjunto    │    Offset    │
+└────────────────┴────────────────┴──────────────┘
+ Identifica el     Selecciona el    Selecciona el
+ bloque dentro     conjunto de      byte dentro
+ del conjunto      caché            del bloque
+```
+
+## Conjunto (Set Index)
+
+Indica directamente en qué conjunto de la memoria caché debe buscarse el bloque solicitado.
+
+Por ejemplo, si tenemos 4 conjuntos:
+
+```text
+4 = 2^2
+
+Conjunto = 2 bits
+```
+
+| Bits de conjunto | Conjunto seleccionado |
+|---|---|
+| 00 | Conjunto 0 |
+| 01 | Conjunto 1 |
+| 10 | Conjunto 2 |
+| 11 | Conjunto 3 |
+
+La caché no necesita buscar en todos los conjuntos, solamente en el indicado por la dirección.
+
+## Tag (Etiqueta)
+
+Permite identificar cuál de los bloques asociados al conjunto es el que se encuentra almacenado.
+
+Como cada conjunto contiene varias líneas, se debe comparar el Tag solicitado con los Tags de todas las vías del conjunto seleccionado.
+
+Estas comparaciones se realizan en paralelo.
+
+Por ejemplo:
+
+```text
+Tag solicitado: 1010
+
+              Vía 0          Vía 1
+           ┌───────────┬───────────┐
+Conjunto 1 │ Tag: 0010 │ Tag: 1010 │
+           └───────────┴───────────┘
+                 ✗            ✓
+```
+
+Si ambas líneas son válidas, el bloque solicitado se encuentra en la vía 1.
+
+## Offset (Desplazamiento)
+
+Indica qué byte se quiere acceder dentro del bloque.
+
+Su funcionamiento es exactamente igual al de la asignación directa y la asignación completamente asociativa.
+
+> [!IMPORTANT]
+> - **Conjunto:** ¿En qué conjunto debo buscar?
+> - **Tag:** ¿En cuál de sus vías está el bloque solicitado?
+> - **Offset:** ¿Qué byte necesito dentro del bloque?
+
+No existe un campo de vía dentro de la dirección, porque el bloque puede ocupar cualquiera de las vías de su conjunto.
+
+---
+
+# Estructura de una línea de caché
+
+Cada línea almacena:
+
+```text
+┌────────┬────────┬──────────┬──────────────────┐
+│ Valid  │ Dirty  │   Tag    │ Bloque de datos  │
+└────────┴────────┴──────────┴──────────────────┘
+```
+
+- **Valid (V):** indica si la línea contiene un bloque válido.
+- **Dirty (D):** indica si existen modificaciones pendientes de escribir en la RAM, cuando se utiliza Write-Back.
+- **Tag:** identifica el bloque almacenado dentro del conjunto.
+- **Bloque de datos:** contiene los datos traídos desde la RAM.
+
+El conjunto está determinado por la posición de la línea dentro de la caché, por lo que no es necesario almacenarlo como un campo adicional.
+
+El Offset tampoco se almacena, ya que se utiliza para seleccionar un byte dentro del bloque.
+
+> [!NOTE]
+> La primera diapositiva muestra Tag, Conjunto y Dato bajo el nombre de slot. Es importante distinguir la estructura de la dirección de memoria de la estructura física de una línea de caché.
+
+---
+
+# Ejemplo de la diapositiva
+
+La primera diapositiva presenta una memoria caché organizada en conjuntos de 2 vías.
+
+Utilizando los mismos parámetros de memoria de los ejemplos anteriores:
+
+- Direcciones de memoria de 32 bits.
+- Memoria principal de 4 GiB.
+- Memoria direccionable por byte.
+- Bloques de 32 bytes.
+- Caché de 2^14 líneas.
+- 2 vías por conjunto.
+- Un bit Valid y un bit Dirty por línea.
+
+## 1. Cantidad de bloques de RAM
+
+```text
+Tamaño RAM = 2^32 bytes
+
+Tamaño bloque = 32 bytes = 2^5 bytes
+
+Cantidad de bloques = 2^32 / 2^5
+
+Cantidad de bloques = 2^27
+
+Cantidad de bloques = 134.217.728
+```
+
+## 2. Cantidad de conjuntos
+
+Tenemos 2^14 líneas, pero cada conjunto contiene 2 líneas.
+
+```text
+Cantidad de conjuntos = Cantidad de líneas / Cantidad de vías
+
+Cantidad de conjuntos = 2^14 / 2
+
+Cantidad de conjuntos = 2^13
+
+Cantidad de conjuntos = 8.192
+```
+
+La caché queda organizada de la siguiente manera:
+
+```text
+Conjunto 0       → Línea 0 y Línea 1
+Conjunto 1       → Línea 2 y Línea 3
+Conjunto 2       → Línea 4 y Línea 5
+...
+Conjunto 8191    → Línea 16382 y Línea 16383
+```
+
+## 3. Cantidad de bits del Offset
+
+Como cada bloque contiene 32 bytes:
+
+```text
+32 = 2^5
+
+Offset = 5 bits
+```
+
+## 4. Cantidad de bits del Conjunto
+
+Como tenemos 2^13 conjuntos:
+
+```text
+Conjunto = 13 bits
+```
+
+Es importante no confundir la cantidad de líneas con la cantidad de conjuntos.
+
+Tenemos 16.384 líneas, pero solamente necesitamos seleccionar uno de los 8.192 conjuntos.
+
+## 5. Cantidad de bits del Tag
+
+```text
+Tag = Dirección - Conjunto - Offset
+
+Tag = 32 - 13 - 5
+
+Tag = 14 bits
+```
+
+La dirección queda dividida de la siguiente manera:
+
+```text
+              Dirección de 32 bits
+
+┌────────────────┬────────────────┬────────────┐
+│      Tag       │    Conjunto    │   Offset   │
+│    14 bits     │    13 bits     │   5 bits   │
+└────────────────┴────────────────┴────────────┘
+
+14 + 13 + 5 = 32 bits
+```
+
+## 6. Cantidad de bloques asociados a cada conjunto
+
+```text
+Bloques por conjunto = Cantidad bloques RAM / Cantidad conjuntos
+
+Bloques por conjunto = 2^27 / 2^13
+
+Bloques por conjunto = 2^14
+
+Bloques por conjunto = 16.384
+```
+
+Cada conjunto tiene 16.384 posibles bloques de RAM asociados, pero solamente puede almacenar dos simultáneamente.
+
+Por ejemplo:
+
+```text
+Bloque 0      MOD 8192 = 0
+Bloque 8192   MOD 8192 = 0
+Bloque 16384  MOD 8192 = 0
+Bloque 24576  MOD 8192 = 0
+```
+
+Todos estos bloques pertenecen al conjunto 0.
+
+Los 14 bits del Tag permiten distinguir entre los 16.384 bloques asociados al conjunto.
+
+## 7. Tamaño de cada línea
+
+Cada bloque almacena 32 bytes de datos.
+
+```text
+32 x 8 = 256 bits
+```
+
+Además, cada línea contiene los bits de control y el Tag.
+
+```text
+┌────────┬────────┬──────────┬───────────────┐
+│ Valid  │ Dirty  │   Tag    │     Datos     │
+│ 1 bit  │ 1 bit  │ 14 bits  │   256 bits    │
+└────────┴────────┴──────────┴───────────────┘
+```
+
+```text
+Tamaño de una línea = 1 + 1 + 14 + 256
+
+Tamaño de una línea = 272 bits
+```
+
+## 8. Tamaño total de la memoria caché
+
+Aunque tenemos 2^13 conjuntos, seguimos teniendo 2^14 líneas.
+
+```text
+Tamaño total = Cantidad de líneas x Tamaño de línea
+
+Tamaño total = 2^14 x 272
+
+Tamaño total = 4.456.448 bits
+
+Tamaño total = 557.056 bytes
+
+Tamaño total = 544 KiB
+```
+
+Si solamente contamos los datos:
+
+```text
+Capacidad de datos = 2^14 x 32 bytes
+
+Capacidad de datos = 524.288 bytes
+
+Capacidad de datos = 512 KiB
+```
+
+| Componente | Tamaño |
+|---|---:|
+| Datos | 512 KiB |
+| Tags | 28 KiB |
+| Bits Valid | 2 KiB |
+| Bits Dirty | 2 KiB |
+| Total | 544 KiB |
+
+Este cálculo no incluye los posibles bits adicionales necesarios para implementar los algoritmos de reemplazo.
+
+---
+
+# Funcionamiento de la asignación asociativa por conjuntos
+
+## Paso 1: Solicitud de la CPU
+
+La CPU solicita una dirección de memoria para realizar una operación de lectura o escritura.
+
+## Paso 2: División de la dirección
+
+La dirección se divide en:
+
+- Tag.
+- Conjunto.
+- Offset.
+
+## Paso 3: Selección del conjunto
+
+La caché utiliza los bits del conjunto para acceder directamente al conjunto correspondiente.
+
+## Paso 4: Búsqueda asociativa
+
+Una vez seleccionado el conjunto, se comparan en paralelo los Tags de todas sus vías con el Tag solicitado.
+
+También se verifica el bit Valid de cada línea.
+
+```text
+              Tag solicitado
+                     │
+           ┌─────────┴─────────┐
+           ▼                   ▼
+      Comparador 0        Comparador 1
+           │                   │
+     ┌───────────┐       ┌───────────┐
+     │   Vía 0   │       │   Vía 1   │
+     │ V, D, Tag │       │ V, D, Tag │
+     │   Datos   │       │   Datos   │
+     └───────────┘       └───────────┘
+```
+
+En una caché de 2 vías se realizan dos comparaciones de Tag en paralelo.
+
+No es necesario comparar los Tags de los demás conjuntos.
+
+## Paso 5: Cache Hit (Acierto)
+
+Si alguna de las vías contiene un Tag coincidente y tiene Valid = 1, se produce un Cache Hit.
+
+Se utiliza el Offset para seleccionar el dato dentro del bloque.
+
+- Si es una lectura, se entrega el dato a la CPU.
+- Si es una escritura con Write-Back, se modifica el dato y se establece Dirty = 1.
+
+## Paso 6: Cache Miss (Fallo)
+
+Si ninguna de las vías del conjunto contiene el bloque solicitado, se produce un Cache Miss.
+
+Pueden ocurrir dos situaciones:
+
+### Caso A: Existe una línea disponible
+
+Si alguna vía tiene Valid = 0, se carga el nuevo bloque en esa línea.
+
+No es necesario reemplazar ningún bloque válido.
+
+### Caso B: Todas las líneas están ocupadas
+
+Si todas las vías del conjunto tienen Valid = 1, se debe seleccionar una línea para reemplazar.
+
+Para ello se utiliza un algoritmo de reemplazo, como:
+
+- LRU.
+- FIFO.
+- LFU.
+- Aleatorio.
+
+Si el bloque seleccionado tiene Dirty = 1 y se utiliza Write-Back, primero se escribe su contenido actualizado en la RAM.
+
+Luego se carga el nuevo bloque y se actualizan el Tag, Valid y Dirty.
+
+> [!IMPORTANT]
+> Los algoritmos de reemplazo solamente se aplican dentro del conjunto seleccionado, no sobre toda la memoria caché.
+
+---
+
+## Diagrama de funcionamiento
+
+```mermaid
+flowchart TD
+    A["CPU solicita dirección"] --> B["Separar Tag, Conjunto y Offset"]
+    B --> C["Seleccionar conjunto"]
+    C --> D["Comparar Tags de todas sus vías"]
+    D --> E{"¿Coincide algún Tag válido?"}
+    E -->|Sí| F["Cache Hit"]
+    F --> G["Seleccionar dato mediante Offset"]
+    E -->|No| H["Cache Miss"]
+    H --> I{"¿Existe una vía libre?"}
+    I -->|Sí| J["Seleccionar vía libre"]
+    I -->|No| K["Aplicar algoritmo de reemplazo"]
+    K --> L{"¿Dirty = 1?"}
+    L -->|Sí| M["Escribir bloque anterior en RAM"]
+    L -->|No| N["Cargar nuevo bloque"]
+    M --> N
+    J --> N
+    N --> O["Actualizar Tag, Valid y Dirty"]
+    O --> G
+    G --> P["Realizar lectura o escritura"]
+```
+
+---
+
+# Reducción de conflictos de asignación
+
+Una de las principales ventajas de esta organización es que reduce los conflictos de asignación.
+
+Supongamos dos cachés con la misma cantidad de líneas:
+
+- Caché directa: 4 líneas.
+- Caché asociativa por conjuntos: 2 conjuntos de 2 vías.
+
+La CPU realiza los siguientes accesos:
+
+```text
+Bloque 0 → Bloque 4 → Bloque 0 → Bloque 4
+```
+
+## Asignación directa
+
+```text
+0 MOD 4 = 0
+4 MOD 4 = 0
+```
+
+Ambos bloques tienen asignada la línea 0.
+
+```text
+Acceso 1: Bloque 0 → MISS
+Acceso 2: Bloque 4 → MISS
+Acceso 3: Bloque 0 → MISS
+Acceso 4: Bloque 4 → MISS
+```
+
+Los bloques se reemplazan constantemente.
+
+```text
+Cache Hit:  0
+Cache Miss: 4
+```
+
+## Asignación asociativa por conjuntos
+
+```text
+0 MOD 2 = 0
+4 MOD 2 = 0
+```
+
+Ambos bloques tienen asignado el conjunto 0.
+
+Sin embargo, como el conjunto contiene dos vías, pueden almacenarse simultáneamente.
+
+```text
+Acceso 1: Bloque 0 → MISS
+Acceso 2: Bloque 4 → MISS
+Acceso 3: Bloque 0 → HIT
+Acceso 4: Bloque 4 → HIT
+```
+
+Estado de la caché:
+
+```text
+              Vía 0       Vía 1
+           ┌──────────┬──────────┐
+Conjunto 0 │ Bloque 0 │ Bloque 4 │
+           ├──────────┼──────────┤
+Conjunto 1 │  Vacía   │  Vacía   │
+           └──────────┴──────────┘
+```
+
+```text
+Cache Hit:  2
+Cache Miss: 2
+```
+
+Esto demuestra cómo la asignación asociativa por conjuntos permite reducir los conflictos.
+
+Sin embargo, si se solicita un tercer bloque asociado al conjunto 0, será necesario reemplazar alguno de los dos bloques almacenados.
+
+---
+
+# Ventajas y desventajas
+
+## Ventajas
+
+- Más simple que la asignación completamente asociativa.
+- Más flexible que la asignación directa.
+- Reduce los conflictos de asignación.
+- Permite almacenar varios bloques asociados al mismo conjunto.
+- No necesita comparar los Tags de toda la caché.
+- Los algoritmos de reemplazo se aplican sobre una cantidad reducida de líneas.
+
+## Desventajas
+
+- Mayor complejidad de hardware que la asignación directa.
+- Requiere varios comparadores de Tag.
+- Requiere algoritmos de reemplazo.
+- Necesita más bits de Tag que la asignación directa, para una misma capacidad de datos y tamaño de bloque.
+- Todavía pueden producirse conflictos de asignación.
+- Puede aumentar el tamaño físico y el costo de implementación de la caché.
+
+---
+
+# Comparación de los tres tipos de asignación
+
+| Característica | Directa | Por conjuntos | Completamente asociativa |
+|---|---|---|---|
+| Ubicación del bloque | Una línea fija | Cualquier vía de un conjunto fijo | Cualquier línea |
+| Dirección | Tag + Índice + Offset | Tag + Conjunto + Offset | Tag + Offset |
+| Búsqueda | Una línea | Todas las vías del conjunto | Todas las líneas |
+| Algoritmo de reemplazo | No | Sí | Sí |
+| Complejidad | Baja | Intermedia | Alta |
+| Flexibilidad | Baja | Intermedia | Alta |
+| Conflictos de asignación | Sí | Sí, reducidos | No |
+
+Utilizando los parámetros de los ejemplos anteriores:
+
+| Componente | Directa | Por conjuntos (2 vías) | Asociativa |
+|---|---:|---:|---:|
+| Cantidad de líneas | 2^14 | 2^14 | 2^14 |
+| Cantidad de conjuntos | 2^14 | 2^13 | 1 |
+| Vías por conjunto | 1 | 2 | 2^14 |
+| Tag | 13 bits | 14 bits | 27 bits |
+| Índice o conjunto | 14 bits | 13 bits | 0 bits |
+| Offset | 5 bits | 5 bits | 5 bits |
+| Tamaño de línea | 271 bits | 272 bits | 285 bits |
+| Capacidad de datos | 512 KiB | 512 KiB | 512 KiB |
+| Tamaño con Tag, V y D | 542 KiB | 544 KiB | 570 KiB |
+
+Los tamaños calculados no incluyen información adicional de reemplazo ni otros circuitos de control.
+
+---
+
+# Relación entre los tres tipos de asignación
+
+La asignación asociativa por conjuntos puede considerarse una generalización de los otros dos tipos de asignación.
+
+Supongamos una caché de 8 líneas.
+
+## Asignación directa (1 vía)
+
+```text
+Conjunto 0: [ Línea 0 ]
+Conjunto 1: [ Línea 1 ]
+Conjunto 2: [ Línea 2 ]
+Conjunto 3: [ Línea 3 ]
+Conjunto 4: [ Línea 4 ]
+Conjunto 5: [ Línea 5 ]
+Conjunto 6: [ Línea 6 ]
+Conjunto 7: [ Línea 7 ]
+```
+
+## Asignación asociativa por conjuntos (2 vías)
+
+```text
+Conjunto 0: [ Línea 0 ][ Línea 1 ]
+Conjunto 1: [ Línea 2 ][ Línea 3 ]
+Conjunto 2: [ Línea 4 ][ Línea 5 ]
+Conjunto 3: [ Línea 6 ][ Línea 7 ]
+```
+
+## Asignación asociativa por conjuntos (4 vías)
+
+```text
+Conjunto 0: [ Línea 0 ][ Línea 1 ][ Línea 2 ][ Línea 3 ]
+Conjunto 1: [ Línea 4 ][ Línea 5 ][ Línea 6 ][ Línea 7 ]
+```
+
+## Asignación completamente asociativa (8 vías)
+
+```text
+Conjunto 0:
+
+[ L0 ][ L1 ][ L2 ][ L3 ][ L4 ][ L5 ][ L6 ][ L7 ]
+```
+
+> [!IMPORTANT]
+> - Si cada conjunto tiene una sola vía, tenemos asignación directa.
+> - Si existen varios conjuntos con varias vías, tenemos asignación asociativa por conjuntos.
+> - Si existe un único conjunto que contiene todas las líneas, tenemos asignación completamente asociativa.
+
+Para una misma cantidad total de líneas, al aumentar la cantidad de vías:
+
+- Disminuye la cantidad de conjuntos.
+- Disminuye la cantidad de bits del campo Conjunto.
+- Aumenta la cantidad de bits del Tag.
+- El Offset permanece constante si no cambia el tamaño del bloque.
+- Aumenta la flexibilidad de asignación.
+- Aumenta la complejidad del hardware.
+
+---
+
+# Fórmulas generales
+
+```text
+Cantidad de líneas = Capacidad de datos caché / Tamaño bloque
+
+Cantidad de conjuntos = Cantidad de líneas / Cantidad de vías
+
+Conjunto asignado = Número de bloque MOD Cantidad de conjuntos
+
+Offset = log2(Tamaño bloque en bytes)
+
+Bits de conjunto = log2(Cantidad de conjuntos)
+
+Tag = Bits dirección - Bits conjunto - Offset
+
+Bloques por conjunto = Cantidad bloques RAM / Cantidad conjuntos
+
+Tamaño línea = Valid + Dirty + Tag + Bits de datos
+
+Tamaño total = Cantidad de líneas x Tamaño línea
+```
+
+Estas fórmulas suponen una memoria direccionable por byte y tamaños de bloque y cantidades de conjuntos que son potencias de 2.
+
+---
+
+> [!SUMMARY] Resumen
+> La asignación asociativa por conjuntos divide la memoria caché en conjuntos que contienen varias líneas denominadas vías.
+>
+> Cada bloque de RAM tiene asignado un conjunto fijo, pero puede ocupar cualquiera de sus vías.
+>
+> La dirección se divide en:
+>
+> - **Tag:** identifica el bloque solicitado.
+> - **Conjunto:** selecciona dónde buscar.
+> - **Offset:** selecciona el byte dentro del bloque.
+>
+> Primero se selecciona el conjunto de forma directa y luego se realiza una búsqueda asociativa entre sus vías.
+>
+> De esta manera, combina la simplicidad de la asignación directa con la flexibilidad de la asignación completamente asociativa.
+
+
+
 ![[Pasted image 20261208231443.png]]
 
 ![[Pasted image 20261208231452.png]]
+
+![[Pasted image 20261209224448.png]]
+
+![[Pasted image 20261209224458.png]]
+
+![[Pasted image 20261209224509.png]]
+
+![[Pasted image 20261209224519.png]]
+
+![[Pasted image 20261209224529.png]]
+
+![[Pasted image 20261209224538.png]]
