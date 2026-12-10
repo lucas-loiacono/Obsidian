@@ -4506,10 +4506,1453 @@ Estas fórmulas suponen una memoria direccionable por byte y tamaños de bloque 
 
 ![[Pasted image 20261209224458.png]]
 
+# Memoria Virtual
+
+La **memoria virtual** es una técnica de gestión de memoria que permite que los programas dispongan de un espacio de memoria aparentemente mayor que la memoria RAM física disponible.
+
+Para lograrlo, el sistema operativo utiliza la memoria principal (RAM) junto con el almacenamiento secundario (HDD o SSD).
+
+De esta manera, no es necesario que un programa esté cargado completamente en la RAM para poder ejecutarse, sino que pueden mantenerse en ella únicamente las partes que se necesitan.
+
+## ¿Por qué se utiliza la memoria virtual?
+
+La memoria RAM tiene una capacidad limitada y es más costosa por bit que el almacenamiento secundario.
+
+Por lo tanto, se puede utilizar parte del disco para almacenar temporalmente información que no necesita estar en la RAM.
+
+Por ejemplo, supongamos que tenemos:
+
+- Memoria RAM física: 8 GB.
+- Información requerida por los programas: 10 GB.
+
+Una posible distribución simplificada sería:
+
+```text
+Información requerida: 10 GB
+          |
+          +-- RAM:  8 GB
+          |
+          +-- Disco: 2 GB
+```
+
+Cuando el procesador necesita información que se encuentra en el disco, el sistema operativo debe recuperarla y cargarla en la RAM.
+
+> [!IMPORTANT]
+> La memoria virtual no aumenta la cantidad de RAM física instalada. Permite administrar un espacio de memoria mayor utilizando el almacenamiento secundario como complemento.
+
+---
+
+## Memoria virtual y memoria física
+
+### Memoria virtual
+
+Es el espacio de direcciones de memoria que puede utilizar un programa.
+
+Las direcciones generadas por la CPU son direcciones virtuales cuando está habilitada la traducción de memoria.
+
+### Memoria física
+
+Es la memoria RAM que realmente está instalada en la computadora.
+
+Una dirección virtual no necesariamente coincide con la dirección física donde se encuentra almacenado el dato.
+
+Por lo tanto, es necesario realizar una **traducción de direcciones**.
+
+```mermaid
+flowchart LR
+    CPU["CPU"] -->|Dirección virtual| MMU["MMU"]
+    MMU -->|Dirección física| RAM["Memoria RAM"]
+    RAM <-->|Transferencia de páginas| Disco["Disco"]
+```
+
+---
+
+## MMU (Memory Management Unit)
+
+La **MMU**, o Unidad de Gestión de Memoria, es un componente de hardware encargado de traducir las direcciones virtuales generadas por la CPU en direcciones físicas de la memoria RAM.
+
+Para realizar esta traducción utiliza estructuras administradas por el sistema operativo, como la tabla de páginas.
+
+```text
+CPU
+ |
+ | Dirección virtual
+ v
+MMU
+ |
+ | Dirección física
+ v
+Memoria RAM
+```
+
+El programa trabaja con direcciones virtuales sin necesidad de conocer la ubicación física real de sus datos.
+
+---
+
+## Paginación
+
+La **paginación** es una técnica utilizada para organizar y administrar la memoria virtual.
+
+Consiste en dividir la memoria en bloques de tamaño fijo.
+
+- **Página:** bloque de memoria virtual.
+- **Marco (Frame):** bloque de memoria física (RAM).
+
+Las páginas y los marcos tienen el mismo tamaño, por ejemplo, 4 KiB.
+
+Una página virtual puede almacenarse en cualquier marco disponible de la memoria física.
+
+```text
+Memoria virtual             Memoria física (RAM)
+
++----------+                +----------+
+| Página 0 | -------------> | Marco 0  |
++----------+                +----------+
+| Página 1 | ---> Disco     | Marco 1  |
++----------+                +----------+
+| Página 2 | -----------+   | Marco 2  |
++----------+            |   +----------+
+| Página 3 |            |   | Marco 3  |
++----------+            |   +----------+
+                        +-> | Marco 4  |
+                            +----------+
+```
+
+Como se puede observar, la página 2 de la memoria virtual no necesariamente se almacena en el marco 2 de la memoria física.
+
+En este ejemplo, se encuentra en el marco 4.
+
+---
+
+## Estructura de una dirección virtual
+
+Una dirección virtual se divide en dos campos:
+
+```text
++----------------------+------------------+
+| Número de página     | Offset           |
++----------------------+------------------+
+```
+
+- **Número de página:** identifica la página virtual a la que se quiere acceder.
+- **Offset:** identifica la posición específica dentro de esa página.
+
+La MMU traduce el número de página virtual al número de marco físico correspondiente.
+
+El offset permanece igual, debido a que las páginas y los marcos tienen el mismo tamaño.
+
+### Ejemplo de la diapositiva
+
+La CPU solicita la siguiente dirección virtual:
+
+```text
+Página = 2
+Offset = 100
+```
+
+La MMU consulta la tabla de páginas y determina que la página 2 se encuentra en el marco 4.
+
+```text
+Dirección virtual:
+
++----------+------------+
+| Página 2 | Offset 100 |
++----------+------------+
+           |
+           v
+          MMU
+           |
+           v
++----------+------------+
+| Marco 4  | Offset 100 |
++----------+------------+
+
+Dirección física
+```
+
+Por lo tanto, se accede a la posición 100 dentro del marco 4 de la memoria RAM.
+
+---
+
+## Tabla de páginas (Page Table)
+
+La **tabla de páginas** es una estructura que permite conocer la correspondencia entre las páginas virtuales y los marcos físicos.
+
+Un ejemplo simplificado sería:
+
+| Página virtual | Marco físico | Bit de presencia |
+|----------------|--------------|------------------|
+| 0              | 0            | 1                |
+| 1              | —            | 0                |
+| 2              | 4            | 1                |
+| 3              | 6            | 1                |
+
+### Bit de validez o presencia
+
+En el modelo simplificado de la diapositiva, este bit indica si una página se encuentra cargada en la memoria RAM.
+
+- **V = 1:** la página está presente en la RAM.
+- **V = 0:** la página no está presente en la RAM.
+
+En el ejemplo anterior:
+
+- La página 2 se encuentra en el marco 4.
+- La página 1 no se encuentra en la RAM y podría estar almacenada en el disco.
+
+En un sistema real, una página no presente también podría corresponder a una dirección no asignada o inválida.
+
+---
+
+## Fallo de página (Page Fault)
+
+Un **fallo de página** ocurre, por ejemplo, cuando la CPU intenta acceder a una página virtual que no está cargada en la memoria RAM.
+
+Si la página solicitada es válida y se encuentra almacenada en el disco, el sistema operativo debe recuperarla.
+
+### Secuencia de operaciones
+
+1. La CPU genera una dirección virtual.
+2. La MMU consulta la tabla de páginas.
+3. Se detecta que la página no está presente en la RAM.
+4. Se produce un Page Fault.
+5. El sistema operativo busca un marco disponible en la RAM.
+6. Si no hay marcos disponibles, selecciona una página para reemplazar.
+7. Carga la página solicitada desde el disco.
+8. Actualiza la tabla de páginas.
+9. Se reintenta la instrucción que solicitó el dato.
+
+```mermaid
+flowchart TD
+    A["CPU solicita una dirección virtual"] --> B["MMU consulta la tabla de páginas"]
+    B --> C{"¿Página presente en RAM?"}
+    C -->|Sí| D["Obtener marco físico"]
+    D --> E["Acceder al dato"]
+    C -->|No| F["Page Fault"]
+    F --> G["Sistema operativo"]
+    G --> H["Buscar o liberar un marco"]
+    H --> I["Cargar página desde el disco"]
+    I --> J["Actualizar tabla de páginas"]
+    J --> B
+```
+
+Este diagrama supone que la dirección solicitada es válida y que la página está almacenada en el disco.
+
+Un fallo de página que requiere acceder al disco es costoso en términos de tiempo, ya que el almacenamiento secundario es mucho más lento que la RAM.
+
+---
+
+## Swap
+
+El **Swap** es un espacio del almacenamiento secundario utilizado para guardar temporalmente páginas que no necesitan permanecer en la memoria RAM.
+
+Cuando una página almacenada en Swap vuelve a ser necesaria, el sistema operativo puede cargarla nuevamente en la RAM.
+
+```text
+Memoria RAM                  Disco (Swap)
+
++----------+                 +----------+
+| Página 0 |                 | Página 1 |
++----------+                 +----------+
+| Página 2 | <-------------> | Página 4 |
++----------+                 +----------+
+| Página 3 |                 | Página 5 |
++----------+                 +----------+
+```
+
+El objetivo es liberar espacio en la memoria física para almacenar otras páginas que necesitan utilizarse.
+
+---
+
+## Ventajas y desventajas
+
+### Ventajas
+
+- Permite ejecutar programas que requieren más memoria que la RAM física disponible.
+- No es necesario cargar completamente un programa en la RAM.
+- Permite aprovechar mejor la memoria física.
+- Facilita la ejecución simultánea de varios programas.
+
+### Desventajas
+
+- El almacenamiento secundario es mucho más lento que la RAM.
+- Los fallos de página que requieren acceder al disco generan retrasos.
+- Requiere mecanismos de traducción y administración de direcciones.
+
+---
+
+## Relación entre memoria caché y memoria virtual
+
+Ambas técnicas aprovechan la jerarquía de memoria, pero tienen objetivos diferentes.
+
+| Característica | Memoria caché | Memoria virtual |
+|----------------|---------------|-----------------|
+| Objetivo principal | Reducir el tiempo de acceso | Administrar y ampliar el espacio aparente de memoria |
+| Niveles involucrados | Caché y RAM | RAM y almacenamiento secundario |
+| Unidad de transferencia | Bloque | Página |
+| Fallo | Cache Miss | Page Fault |
+| Administración | Principalmente hardware | Hardware y sistema operativo |
+
+---
+
+## Resumen
+
+La memoria virtual permite que los programas trabajen con un espacio de direcciones independiente de la ubicación física de sus datos.
+
+- La CPU genera direcciones virtuales.
+- La MMU traduce las direcciones virtuales en físicas.
+- La memoria virtual se divide en páginas.
+- La memoria física se divide en marcos.
+- La tabla de páginas relaciona las páginas con los marcos.
+- El Swap permite almacenar temporalmente páginas en el disco.
+- Si una página necesaria no está presente en la RAM, se produce un Page Fault.
+
+> [!TIP]
+> La idea principal de la memoria caché es reducir el tiempo de acceso a la memoria, mientras que la memoria virtual permite administrar un espacio de memoria aparentemente mayor que la RAM física disponible.
+
+
 ![[Pasted image 20261209224509.png]]
+
+# Memoria Virtual vs Memoria Caché
+
+La memoria caché y la memoria virtual son dos mecanismos que aprovechan la **jerarquía de memoria**, pero tienen objetivos diferentes:
+
+- **Memoria caché:** busca reducir el tiempo de acceso a los datos e instrucciones.
+- **Memoria virtual:** busca administrar el espacio de direcciones y permitir que los programas utilicen más memoria que la RAM física disponible.
+
+Ambos mecanismos trabajan conjuntamente durante la ejecución de un programa.
+
+---
+
+## Organización de la memoria
+
+La diapositiva presenta tres niveles:
+
+```text
+             CPU
+              ↕
+       Memoria Caché
+           (SRAM)
+              ↕
+      Memoria Principal
+           (DRAM)
+              ↕
+  Almacenamiento Secundario
+         (SSD / HDD)
+```
+
+A medida que descendemos en la jerarquía:
+
+- Disminuye la velocidad de acceso.
+- Aumenta la capacidad de almacenamiento.
+- Aumenta el tamaño de las unidades de transferencia.
+- Disminuye el costo por bit.
+
+---
+
+## Bloques de caché y páginas de memoria virtual
+
+Una diferencia importante es la forma en que se organiza y transfiere la información entre los distintos niveles.
+
+### Memoria caché
+
+La información se transfiere entre la RAM y la caché mediante **bloques**.
+
+Cuando la CPU necesita un dato que no se encuentra en la caché, se carga el bloque completo que contiene ese dato.
+
+Esto permite aprovechar el principio de localidad espacial.
+
+### Memoria virtual
+
+La información se transfiere entre el disco y la RAM mediante **páginas**.
+
+Las páginas son considerablemente más grandes que los bloques de caché.
+
+Por lo tanto, una página contiene múltiples bloques de caché.
+
+### Ejemplo
+
+Supongamos que tenemos:
+
+- Tamaño de página: 4096 bytes (4 KiB).
+- Tamaño de bloque de caché: 64 bytes.
+
+```text
+Cantidad de bloques por página = 4096 / 64
+Cantidad de bloques por página = 64 bloques
+```
+
+Una página puede representarse de la siguiente manera:
+
+```text
+Página de memoria virtual (4096 bytes)
+
++-----------------------------------+
+| Bloque 0  | Bloque 1  | Bloque 2  |
++-----------------------------------+
+| Bloque 3  | Bloque 4  | Bloque 5  |
++-----------------------------------+
+|                ...                |
++-----------------------------------+
+| Bloque 61 | Bloque 62 | Bloque 63 |
++-----------------------------------+
+```
+
+> [!IMPORTANT]
+> Entre el disco y la RAM se transfieren páginas, mientras que entre la RAM y la caché se transfieren bloques.
+
+---
+
+## Secuencia de acceso a la memoria
+
+Cuando la CPU necesita acceder a un dato, intervienen los distintos niveles de la jerarquía de memoria.
+
+La diapositiva representa este funcionamiento de manera simplificada.
+
+### Caso 1: Cache Hit (acierto de caché)
+
+El dato solicitado se encuentra en la memoria caché.
+
+```text
+CPU → Caché
+CPU ← Dato
+```
+
+El dato se entrega directamente a la CPU sin necesidad de acceder a la RAM.
+
+Es el caso más rápido.
+
+### Caso 2: Cache Miss (fallo de caché)
+
+El dato solicitado no se encuentra en la caché, pero su página está presente en la memoria RAM.
+
+En este caso:
+
+1. Se busca el bloque correspondiente en la RAM.
+2. Se carga el bloque completo en la caché.
+3. Se entrega el dato solicitado a la CPU.
+
+```text
+CPU → Caché → RAM
+
+CPU ← Caché ← Bloque de RAM
+```
+
+Este acceso es más lento que un Cache Hit, pero no requiere acceder al disco.
+
+### Caso 3: Page Fault (fallo de página)
+
+La página que contiene el dato solicitado no se encuentra cargada en la RAM.
+
+Si la página es válida y está almacenada en el disco:
+
+1. Se produce un Page Fault.
+2. El sistema operativo recupera la página desde el disco.
+3. Se carga la página completa en un marco de la RAM.
+4. Se actualiza la tabla de páginas.
+5. Se reintenta el acceso.
+6. Se carga el bloque correspondiente en la caché.
+7. Se entrega el dato a la CPU.
+
+```text
+Disco → RAM → Caché → CPU
+       Página  Bloque  Dato
+```
+
+Es el caso más lento de los tres, debido al acceso al almacenamiento secundario.
+
+---
+
+## Diagrama de funcionamiento
+
+```mermaid
+flowchart TD
+    A["CPU solicita un dato"] --> B{"¿Página presente en RAM?"}
+    B -->|Sí| C{"¿Bloque presente en caché?"}
+    B -->|No| D["Page Fault"]
+    D --> E["Cargar página desde el disco a RAM"]
+    E --> F["Actualizar tabla de páginas"]
+    F --> B
+    C -->|Sí| G["Cache Hit"]
+    G --> H["Entregar dato a CPU"]
+    C -->|No| I["Cache Miss"]
+    I --> J["Cargar bloque desde RAM a caché"]
+    J --> H
+```
+
+Este diagrama representa el funcionamiento lógico del acceso, suponiendo que la dirección solicitada es válida. La traducción de direcciones y la búsqueda en caché pueden realizarse de distintas maneras según la arquitectura.
+
+---
+
+## Interacción entre bloques modificados y páginas
+
+Como vimos anteriormente, una línea de caché puede tener un **bit Dirty (D)**.
+
+- **D = 0:** el bloque no fue modificado respecto de la RAM.
+- **D = 1:** el bloque fue modificado y sus cambios todavía no se escribieron en la RAM.
+
+Esto sucede cuando se utiliza una política de escritura **Write-Back**.
+
+El problema aparece cuando el sistema operativo necesita reemplazar una página de la RAM que contiene bloques modificados en la caché.
+
+### Ejemplo
+
+Supongamos que tenemos el siguiente dato:
+
+```text
+Disco: 10
+RAM:   10
+Caché: 10
+```
+
+La CPU modifica el dato en la caché:
+
+```text
+Disco: 10
+RAM:   10
+Caché: 25 (Dirty = 1)
+```
+
+La versión más actualizada del dato se encuentra en la caché.
+
+Si el sistema operativo necesita liberar el marco de memoria RAM donde se encuentra esa página, debe garantizar que los cambios no se pierdan.
+
+Conceptualmente, se realiza lo siguiente:
+
+1. Se escriben los bloques modificados de la caché en la RAM.
+2. Se guarda la página actualizada en el disco, si corresponde.
+3. Se invalidan las líneas de caché correspondientes cuando sea necesario.
+4. Se libera el marco para almacenar otra página.
+
+```text
+Caché (25) → RAM (25) → Disco (25)
+```
+
+De esta manera, se conserva la información modificada antes de reutilizar el marco de memoria.
+
+> [!IMPORTANT]
+> No se debe sobrescribir un marco de memoria sin garantizar previamente que las modificaciones pendientes de sus datos se hayan conservado.
+
+---
+
+## Comparación entre memoria caché y memoria virtual
+
+| Característica | Memoria Caché | Memoria Virtual |
+|---|---|---|
+| Objetivo | Reducir el tiempo de acceso | Administrar y ampliar el espacio aparente de memoria |
+| Niveles involucrados | Caché y RAM | RAM y disco |
+| Unidad de transferencia | Bloque | Página |
+| Tamaño de transferencia | Menor | Mayor |
+| Acierto | Cache Hit | Página presente |
+| Fallo | Cache Miss | Page Fault |
+| Administración | Principalmente hardware | Hardware y sistema operativo |
+| Reemplazo | Bloques de caché | Páginas de memoria |
+| Costo de un fallo con transferencia | Menor | Mucho mayor si requiere acceder al disco |
+
+---
+
+## Resumen
+
+La memoria caché y la memoria virtual trabajan conjuntamente aprovechando los distintos niveles de la jerarquía de memoria.
+
+```text
+DISCO
+  |
+  | Transferencia de páginas
+  v
+RAM
+  |
+  | Transferencia de bloques
+  v
+CACHÉ
+  |
+  | Acceso a datos e instrucciones
+  v
+CPU
+```
+
+- La memoria caché busca mejorar la velocidad.
+- La memoria virtual busca administrar el espacio de memoria.
+- Una página contiene múltiples bloques de caché.
+- Un Cache Miss no implica necesariamente un Page Fault.
+- Un Page Fault que requiere acceder al disco es mucho más costoso que un Cache Miss.
+- Los datos modificados deben conservarse antes de reemplazar bloques o páginas.
+
+> [!TIP]
+> La RAM actúa como nivel intermedio: almacena las páginas necesarias para ejecutar los programas, mientras que la caché almacena bloques de esas páginas para acelerar los accesos de la CPU.
+
+
 
 ![[Pasted image 20261209224519.png]]
 
 ![[Pasted image 20261209224529.png]]
 
 ![[Pasted image 20261209224538.png]]
+
+# TLB (Translation Lookaside Buffer)
+
+## ¿Qué es el TLB?
+
+El TLB es una memoria pequeña y de acceso rápido que almacena las traducciones recientes de direcciones virtuales a direcciones físicas.
+
+Forma parte de la MMU (Memory Management Unit) y tiene como objetivo evitar consultas constantes a la tabla de páginas.
+
+Es decir, funciona como una **memoria caché de traducciones de direcciones**.
+
+---
+
+## Problema de la memoria virtual
+
+Cuando la CPU necesita acceder a un dato, genera una dirección virtual, pero necesita conocer su dirección física para localizarlo.
+
+Sin el TLB, en el modelo simplificado, se necesitan al menos dos accesos:
+
+1. Consultar la tabla de páginas para determinar en qué marco de la memoria física se encuentra la página virtual.
+2. Acceder a la memoria física para obtener el dato solicitado.
+
+```text
+CPU
+ |
+ v
+Dirección virtual
+ |
+ v
+Tabla de páginas
+ |
+ v
+Dirección física
+ |
+ v
+Memoria RAM
+```
+
+Esto aumenta el tiempo de acceso a memoria, ya que antes de obtener el dato se debe realizar una traducción.
+
+---
+
+## Solución que brinda el TLB
+
+El TLB almacena temporalmente algunas de las traducciones de la tabla de páginas.
+
+De esta manera, si la CPU vuelve a acceder a una página que ya fue traducida, no necesita consultar nuevamente la tabla de páginas.
+
+Por ejemplo:
+
+| Página virtual | Marco físico |
+|---|---|
+| 0 | 0 |
+| 2 | 2 |
+| 7 | 3 |
+
+Si la CPU necesita acceder a la página virtual 7, el TLB indica directamente que se encuentra en el marco físico 3.
+
+---
+
+## Traducción de direcciones
+
+La dirección virtual se divide en dos campos:
+
+```text
+Dirección virtual
++----------------+----------------+
+| Página (p)     | Offset (d)     |
++----------------+----------------+
+```
+
+- **Página (p):** identifica la página virtual.
+- **Offset (d):** identifica la posición dentro de esa página.
+
+El TLB permite traducir el número de página virtual a un número de marco físico.
+
+```text
+Dirección física
++----------------+----------------+
+| Marco (f)      | Offset (d)     |
++----------------+----------------+
+```
+
+El offset no se modifica, ya que las páginas y los marcos tienen el mismo tamaño.
+
+### Ejemplo
+
+Supongamos que la CPU genera la siguiente dirección:
+
+```text
+Página virtual: 7
+Offset: 100
+```
+
+El TLB contiene la traducción:
+
+```text
+Página 7 → Marco 3
+```
+
+Por lo tanto, la dirección física será:
+
+```text
+Marco físico: 3
+Offset: 100
+```
+
+Solamente se traduce el número de página. La posición dentro de ella permanece igual.
+
+---
+
+## Funcionamiento del TLB
+
+Cuando la CPU genera una dirección virtual, primero se busca su número de página en el TLB.
+
+Pueden ocurrir dos situaciones:
+
+### TLB Hit (acierto)
+
+La traducción de la página se encuentra almacenada en el TLB.
+
+1. La CPU genera una dirección virtual.
+2. Se consulta el TLB.
+3. Se encuentra el marco físico correspondiente.
+4. Se forma la dirección física.
+5. Se accede al dato.
+
+No es necesario consultar la tabla de páginas.
+
+### TLB Miss (fallo)
+
+La traducción de la página no se encuentra almacenada en el TLB.
+
+1. La CPU genera una dirección virtual.
+2. Se consulta el TLB.
+3. No se encuentra la traducción.
+4. Se consulta la tabla de páginas.
+5. Si la página está presente en RAM, se obtiene el marco físico.
+6. Se almacena la traducción en el TLB.
+7. Se accede al dato.
+
+De esta manera, los próximos accesos a esa página podrán aprovechar el TLB.
+
+```mermaid
+flowchart TD
+    A[CPU genera dirección virtual] --> B[Consultar TLB]
+    B --> C{¿Existe la traducción?}
+    C -->|Sí: TLB Hit| D[Obtener marco físico]
+    C -->|No: TLB Miss| E[Consultar tabla de páginas]
+    E --> F{¿Página presente en RAM?}
+    F -->|Sí| G[Actualizar TLB]
+    G --> D
+    F -->|No| H[Page Fault]
+    H --> I[Sistema operativo gestiona el fallo]
+    D --> J[Formar dirección física]
+    J --> K[Acceder al dato]
+```
+
+---
+
+## TLB Miss vs Page Fault
+
+No se deben confundir estos dos conceptos.
+
+- **TLB Miss:** la traducción no está almacenada en el TLB.
+- **Page Fault:** ocurre un fallo de página, por ejemplo, cuando una página necesaria no está presente en la RAM.
+
+Un TLB Miss no implica necesariamente un Page Fault, ya que la página puede estar en la RAM aunque su traducción no esté almacenada en el TLB.
+
+---
+
+## Características principales
+
+- Almacena un subconjunto de las traducciones de la tabla de páginas.
+- Es una memoria de acceso rápido.
+- Utiliza organización asociativa para realizar búsquedas rápidas.
+- Tiene una capacidad limitada, generalmente de decenas o cientos de entradas.
+- Reduce las consultas a la tabla de páginas.
+- Mejora el rendimiento de la memoria virtual.
+- Puede utilizar políticas de reemplazo como LRU o FIFO.
+
+---
+
+## Políticas de reemplazo
+
+Como el TLB tiene una capacidad limitada, cuando se llena y necesita almacenar una nueva traducción, debe reemplazar alguna de las existentes.
+
+Puede utilizar políticas similares a las de la memoria caché:
+
+- **LRU:** reemplaza la traducción menos recientemente utilizada.
+- **FIFO:** reemplaza la traducción que ingresó primero.
+
+---
+
+## Diferencia entre TLB y memoria caché
+
+| Característica | TLB | Memoria caché |
+|---|---|---|
+| Almacena | Traducciones de direcciones | Datos e instrucciones |
+| Evita | Consultas a la tabla de páginas | Accesos a niveles inferiores de memoria |
+| Unidad almacenada | Entrada de traducción | Bloque de memoria |
+| Acierto | TLB Hit | Cache Hit |
+| Fallo | TLB Miss | Cache Miss |
+
+> [!IMPORTANT]
+> El TLB no almacena los datos que necesita procesar la CPU, sino las traducciones necesarias para localizar esos datos.
+
+---
+
+## Resumen
+
+El TLB es una memoria caché especializada en almacenar traducciones de páginas virtuales a marcos físicos.
+
+Su objetivo es acelerar el funcionamiento de la memoria virtual, evitando consultar repetidamente la tabla de páginas.
+
+```text
+TLB            → ¿Dónde está el dato?
+Memoria caché  → ¿Tengo el dato disponible?
+Memoria RAM    → Almacena los datos y programas en uso.
+```
+
+![[Pasted image 20261209224712.png]]
+
+![[Pasted image 20261209224723.png]]
+
+# Taxonomía de Flynn
+
+La taxonomía de Flynn es una clasificación de las arquitecturas de computadoras propuesta por Michael Flynn en 1972, que permite distinguir cómo un sistema procesa instrucciones y datos.
+
+La clasificación se basa en dos conceptos:
+
+- **Flujo de instrucciones (Instruction Stream):** secuencia de instrucciones que ejecuta un procesador.
+- **Flujo de datos (Data Stream):** secuencia de datos sobre los que se ejecutan las instrucciones.
+
+Según la cantidad de flujos de instrucciones y de datos que pueden procesarse simultáneamente, se distinguen cuatro arquitecturas.
+
+| Arquitectura | Flujo de instrucciones | Flujo de datos |
+|---|---|---|
+| SISD | Único | Único |
+| SIMD | Único | Múltiple |
+| MISD | Múltiple | Único |
+| MIMD | Múltiple | Múltiple |
+
+---
+
+## 1. SISD (Single Instruction, Single Data)
+
+Un único flujo de instrucciones opera sobre un único flujo de datos.
+
+Es el modelo tradicional de procesamiento secuencial, donde un procesador ejecuta una secuencia de instrucciones sobre los datos correspondientes.
+
+```text
+Instrucciones
+      |
+      v
+  Procesador <--- Datos
+      |
+      v
+  Resultado
+```
+
+### Ejemplo
+
+Supongamos que queremos multiplicar por 2 todos los elementos de un arreglo.
+
+```c
+int array[] = {1, 2, 3, 4};
+
+for (int i = 0; i < 4; i++) {
+    array[i] = array[i] * 2;
+}
+```
+
+En una ejecución SISD convencional:
+
+```text
+1 * 2 = 2
+2 * 2 = 4
+3 * 2 = 6
+4 * 2 = 8
+```
+
+Las operaciones se realizan de manera secuencial, una después de la otra.
+
+### Características
+
+- Un único flujo de instrucciones.
+- Un único flujo de datos.
+- Procesamiento secuencial.
+- Puede utilizar pipelining para solapar etapas de ejecución.
+
+**Ejemplo de arquitectura:** procesador escalar tradicional de un solo núcleo.
+
+---
+
+## 2. SIMD (Single Instruction, Multiple Data)
+
+Un único flujo de instrucciones opera sobre múltiples flujos de datos simultáneamente.
+
+Una unidad de control envía la misma instrucción a diferentes unidades de procesamiento, pero cada una trabaja sobre datos distintos.
+
+```text
+        Misma instrucción
+                |
+     +----------+----------+
+     |          |          |
+     v          v          v
+ Procesador  Procesador  Procesador
+     |          |          |
+   Dato A     Dato B     Dato C
+```
+
+### Ejemplo
+
+Utilizando el mismo arreglo anterior:
+
+```text
+Arreglo: [1, 2, 3, 4]
+
+Instrucción: multiplicar por 2
+```
+
+Las unidades de procesamiento realizan simultáneamente:
+
+```text
+Unidad 0    Unidad 1    Unidad 2    Unidad 3
+   1           2           3           4
+   *2          *2          *2          *2
+   |           |           |           |
+   v           v           v           v
+   2           4           6           8
+```
+
+En lugar de realizar cada multiplicación por separado, se aplica la misma operación a varios datos en paralelo.
+
+### Características
+
+- Un único flujo de instrucciones.
+- Múltiples flujos de datos.
+- Todas las unidades ejecutan la misma operación.
+- Permite paralelizar operaciones repetitivas.
+
+### Aplicaciones
+
+- Procesamiento de imágenes.
+- Procesamiento de video.
+- Operaciones sobre vectores y matrices.
+- Procesamiento gráfico mediante GPU.
+
+> [!NOTE]
+> Las GPU modernas suelen utilizar un modelo llamado SIMT, que comparte el principio de ejecutar operaciones similares sobre múltiples datos.
+
+---
+
+## 3. MISD (Multiple Instruction, Single Data)
+
+Múltiples flujos de instrucciones operan sobre un único flujo de datos.
+
+Según el modelo presentado en la diapositiva, un mismo flujo de datos pasa por distintas unidades de procesamiento, donde cada unidad realiza una operación diferente.
+
+```text
+Dato de entrada
+      |
+      v
+Procesador 1 <--- Instrucción A
+      |
+      v
+Procesador 2 <--- Instrucción B
+      |
+      v
+Procesador 3 <--- Instrucción C
+      |
+      v
+Resultado
+```
+
+### Ejemplo conceptual
+
+Supongamos que tenemos un dato inicial de valor 10.
+
+```text
+Dato inicial: 10
+
+Unidad 1: sumar 5
+10 + 5 = 15
+
+Unidad 2: multiplicar por 2
+15 * 2 = 30
+
+Unidad 3: restar 4
+30 - 4 = 26
+
+Resultado: 26
+```
+
+Cada unidad realiza una operación diferente sobre el mismo flujo de datos, formando una cadena de procesamiento.
+
+### Características
+
+- Múltiples flujos de instrucciones.
+- Un único flujo de datos.
+- Diferentes unidades realizan operaciones distintas.
+- Es una arquitectura poco frecuente.
+
+> [!NOTE]
+> El procesamiento en cadena es el ejemplo conceptual de las diapositivas. No todo sistema que utiliza pipelining se considera MISD.
+
+---
+
+## 4. MIMD (Multiple Instruction, Multiple Data)
+
+Múltiples flujos de instrucciones operan sobre múltiples flujos de datos simultáneamente.
+
+Cada procesador puede ejecutar sus propias instrucciones y trabajar sobre sus propios datos de manera independiente.
+
+```text
+Instrucción A    Instrucción B    Instrucción C
+      |                |                |
+      v                v                v
+ Procesador 1     Procesador 2     Procesador 3
+      |                |                |
+    Dato A           Dato B           Dato C
+      |                |                |
+      v                v                v
+ Resultado A      Resultado B      Resultado C
+```
+
+### Ejemplo
+
+Supongamos que tenemos un procesador con cuatro núcleos.
+
+Cada núcleo puede realizar una operación diferente al mismo tiempo:
+
+```text
+Núcleo 0: 10 + 5 = 15
+Núcleo 1: 20 * 2 = 40
+Núcleo 2: 30 - 8 = 22
+Núcleo 3: 40 / 2 = 20
+```
+
+A diferencia de SIMD, los núcleos no están obligados a ejecutar la misma instrucción.
+
+### Características
+
+- Múltiples flujos de instrucciones.
+- Múltiples flujos de datos.
+- Procesadores independientes.
+- Permite ejecutar diferentes tareas simultáneamente.
+- Los procesadores pueden coordinarse para alcanzar un objetivo común.
+
+### Aplicaciones
+
+- Procesadores multinúcleo.
+- Sistemas multiprocesador.
+- Sistemas distribuidos.
+- Supercomputadoras.
+
+---
+
+## Comparación de las arquitecturas
+
+| Característica | SISD | SIMD | MISD | MIMD |
+|---|---|---|---|---|
+| Flujos de instrucciones | Uno | Uno | Varios | Varios |
+| Flujos de datos | Uno | Varios | Uno | Varios |
+| Procesamiento | Secuencial | Paralelo | Sobre un mismo flujo | Paralelo independiente |
+| Operaciones | Secuenciales | Iguales | Diferentes | Independientes |
+| Ejemplo | CPU escalar | Procesamiento vectorial | Procesamiento en cadena | CPU multinúcleo |
+
+---
+
+## Diferencia entre SIMD y MIMD
+
+Ambas arquitecturas permiten trabajar sobre múltiples datos simultáneamente.
+
+La diferencia principal es que SIMD ejecuta la misma instrucción sobre todos los datos, mientras que MIMD permite ejecutar instrucciones independientes.
+
+```text
+SIMD:
+
+5 + 2 = 7
+8 + 2 = 10
+3 + 2 = 5
+9 + 2 = 11
+
+Misma operación, diferentes datos.
+
+
+MIMD:
+
+5 + 2 = 7
+8 * 2 = 16
+3 - 2 = 1
+9 / 3 = 3
+
+Diferentes operaciones, diferentes datos.
+```
+
+---
+
+## Resumen
+
+```mermaid
+flowchart TD
+    A[Taxonomía de Flynn]
+    A --> B[Único flujo de instrucciones]
+    A --> C[Múltiples flujos de instrucciones]
+
+    B --> D[SISD: único flujo de datos]
+    B --> E[SIMD: múltiples flujos de datos]
+
+    C --> F[MISD: único flujo de datos]
+    C --> G[MIMD: múltiples flujos de datos]
+```
+
+> [!IMPORTANT]
+> La taxonomía de Flynn clasifica las arquitecturas según la cantidad de flujos de instrucciones y de datos que pueden procesar simultáneamente, no simplemente según la cantidad de procesadores que poseen.
+
+- **SISD:** una secuencia de instrucciones sobre un flujo de datos.
+- **SIMD:** la misma instrucción sobre diferentes datos.
+- **MISD:** diferentes instrucciones sobre un mismo flujo de datos.
+- **MIMD:** instrucciones independientes sobre diferentes datos.
+
+![[Pasted image 20261209224748.png]]
+
+![[Pasted image 20261209224759.png]]
+
+# Interrupciones
+
+## ¿Qué es una interrupción?
+
+Una interrupción es una señal o evento que provoca que la CPU suspenda temporalmente la ejecución del programa actual para atender una determinada solicitud.
+
+Una vez atendida la interrupción, la CPU puede continuar ejecutando el programa desde donde había quedado.
+
+Las interrupciones permiten que los dispositivos de hardware se comuniquen con el procesador cuando necesitan su atención, sin que la CPU tenga que consultarlos constantemente.
+
+Por ejemplo:
+
+- Presionar una tecla del teclado.
+- Mover el mouse.
+- Finalizar una transferencia de datos desde el disco.
+- Recibir información a través de la red.
+
+---
+
+## Funcionamiento de una interrupción
+
+La CPU se encuentra ejecutando normalmente un programa cuando un dispositivo genera una solicitud de interrupción.
+
+El funcionamiento es el siguiente:
+
+1. Un dispositivo envía una señal de interrupción a la CPU.
+2. La CPU reconoce la interrupción en un punto apropiado de la ejecución, normalmente al finalizar una instrucción.
+3. La CPU guarda el estado del programa actual, incluyendo la información necesaria para retomarlo posteriormente.
+4. Identifica qué interrupción debe atender.
+5. Busca la dirección de la rutina de servicio correspondiente.
+6. Ejecuta la rutina de servicio de interrupción.
+7. Restaura el estado anterior de la CPU.
+8. Continúa ejecutando el programa interrumpido.
+
+```text
+Programa principal
+       |
+       v
+  Instrucción 1
+  Instrucción 2
+  Instrucción 3
+       |
+       | Interrupción
+       v
+  Guardar estado
+       |
+       v
+  Rutina de servicio
+       |
+       v
+  Restaurar estado
+       |
+       v
+  Instrucción 4
+  Instrucción 5
+```
+
+> [!IMPORTANT]
+> Una interrupción no implica finalizar el programa que se está ejecutando, sino suspenderlo temporalmente para atender otro evento.
+
+---
+
+## Rutina de servicio de interrupción (ISR)
+
+La ISR (Interrupt Service Routine), también llamada **Interrupt Handler**, es un conjunto de instrucciones encargado de atender una interrupción específica.
+
+Cada tipo de interrupción puede tener asociada una rutina diferente.
+
+Por ejemplo, si se presiona una tecla:
+
+1. El controlador del teclado genera una interrupción.
+2. La CPU suspende temporalmente el programa actual.
+3. Ejecuta la rutina de servicio del teclado.
+4. Procesa la información recibida.
+5. Continúa ejecutando el programa anterior.
+
+Es similar a ejecutar una subrutina, con la diferencia de que no necesariamente es el propio programa el que solicita su ejecución.
+
+---
+
+## Interrupciones de entrada y salida (I/O)
+
+Los dispositivos de entrada y salida suelen ser más lentos que la CPU.
+
+Si la CPU solicita una operación a un dispositivo, no es necesario que permanezca esperando hasta que termine.
+
+Por ejemplo, cuando solicita leer información del disco:
+
+```text
+CPU                         Disco
+ |                            |
+ |---- Solicitud de datos --->|
+ |                            |
+ | Ejecuta otras tareas       | Realiza la lectura
+ |                            |
+ |<------ Interrupción -------|
+ |                            |
+ | Atiende la interrupción    |
+ |                            |
+ | Continúa sus tareas        |
+```
+
+Esto es lo que representa el gráfico de la primera diapositiva.
+
+Mientras el dispositivo realiza la transferencia de datos, la CPU continúa ejecutando instrucciones. Cuando la transferencia finaliza, el dispositivo genera una interrupción para avisarle a la CPU.
+
+De esta manera, se evita desperdiciar tiempo de procesamiento esperando al dispositivo.
+
+---
+
+## Vector de interrupciones
+
+La CPU necesita saber qué rutina de servicio debe ejecutar cuando recibe una interrupción.
+
+Para ello existe el **vector de interrupciones**, que es una tabla que relaciona cada número de interrupción con la dirección de su rutina de servicio.
+
+Cada entrada permite localizar la rutina correspondiente.
+
+### Ejemplo ilustrativo
+
+| Número de interrupción | Dirección de la rutina | Evento |
+|---|---|---|
+| 0 | 1000 | Error de división |
+| 6 | 2000 | Instrucción inválida |
+| 32 | 3000 | Temporizador |
+| 33 | 4000 | Teclado |
+
+Supongamos que se genera la interrupción número 33.
+
+```text
+Interrupción 33
+       |
+       v
+Vector de interrupciones
+       |
+       v
+Dirección 4000
+       |
+       v
+Rutina de servicio del teclado
+```
+
+La CPU utiliza el número de interrupción para localizar la entrada correspondiente y transferir la ejecución a la rutina indicada.
+
+Las direcciones y la asignación de dispositivos de este ejemplo son ilustrativas y dependen de la arquitectura y de la configuración del sistema.
+
+---
+
+## Guardado y restauración del estado de la CPU
+
+Antes de ejecutar la rutina de servicio, es necesario conservar el estado del programa interrumpido.
+
+Este estado puede incluir:
+
+- PC (Program Counter).
+- Registros del procesador.
+- Flags o indicadores de condición.
+- Información del estado del procesador.
+
+Parte del estado puede guardarse automáticamente mediante hardware y otra parte mediante las instrucciones de la propia rutina de servicio.
+
+Por ejemplo:
+
+```text
+Antes de la interrupción:
+
+PC = 2048
+R1 = 10
+R2 = 20
+
+        |
+        v
+
+Guardar estado
+Ejecutar rutina de servicio
+Restaurar estado
+
+        |
+        v
+
+Continuar el programa original
+```
+
+Esto permite que la rutina de servicio utilice los recursos del procesador sin alterar incorrectamente la ejecución del programa interrumpido.
+
+---
+
+## Controlador de interrupciones
+
+El controlador de interrupciones es un componente de hardware encargado de gestionar las solicitudes de interrupción provenientes de distintos dispositivos.
+
+Sus funciones principales son:
+
+- Recibir solicitudes de interrupción.
+- Identificar las interrupciones pendientes.
+- Gestionar sus prioridades.
+- Notificar a la CPU cuando debe atender una interrupción.
+
+```text
+Teclado ----+
+            |
+Mouse ------+---> Controlador de ---> CPU
+            |     interrupciones
+Disco ------+
+```
+
+El controlador gestiona las solicitudes, mientras que la CPU y la rutina de servicio se encargan de guardar y restaurar el estado necesario para continuar la ejecución.
+
+---
+
+## Tipos de interrupciones
+
+### Interrupciones enmascarables
+
+Son aquellas que la CPU puede deshabilitar o posponer temporalmente.
+
+Se utilizan generalmente para atender eventos de dispositivos comunes.
+
+Por ejemplo:
+
+- Teclado.
+- Mouse.
+- Disco.
+- Dispositivos de red.
+
+Si la CPU está ejecutando una tarea crítica que no debe ser interrumpida, puede deshabilitar temporalmente determinadas interrupciones.
+
+Una vez finalizada esa tarea, puede volver a habilitarlas.
+
+### Interrupciones no enmascarables (NMI)
+
+Son aquellas que no pueden deshabilitarse mediante el mecanismo normal de enmascaramiento de interrupciones.
+
+Generalmente se utilizan para notificar eventos importantes que requieren atención prioritaria.
+
+Por ejemplo, determinados fallos graves de hardware.
+
+| Característica | Enmascarable | No enmascarable |
+|---|---|---|
+| Puede deshabilitarse normalmente | Sí | No |
+| Uso habitual | Dispositivos comunes | Eventos críticos |
+| Atención | Puede posponerse | Prioritaria |
+
+---
+
+## Interrupciones y excepciones
+
+Además de las interrupciones generadas por dispositivos externos, existen eventos producidos durante la propia ejecución de una instrucción.
+
+Estos eventos se denominan **excepciones**.
+
+Por ejemplo:
+
+- División por cero.
+- Instrucción inválida.
+- Fallo de página (Page Fault).
+
+La diferencia principal es su origen:
+
+- **Interrupción:** generalmente se origina por un evento externo a la instrucción que se está ejecutando.
+- **Excepción:** se origina como consecuencia de la ejecución de una instrucción.
+
+> [!NOTE]
+> La segunda diapositiva muestra un vector de interrupciones correspondiente al modelo x86, con 256 entradas.
+>
+> Las primeras 32 entradas (0 a 31) están reservadas para excepciones y eventos definidos por la arquitectura.
+>
+> Las restantes (32 a 255) pueden utilizarse para interrupciones de dispositivos y otros eventos.
+>
+> No todas las excepciones son errores irrecuperables ni equivalen a una interrupción no enmascarable. Por ejemplo, un Page Fault puede resolverse y permitir que el programa continúe.
+
+---
+
+## Interrupt Chaining (encadenamiento de interrupciones)
+
+El encadenamiento de interrupciones permite asociar varias rutinas de servicio a una misma interrupción.
+
+Cuando se genera la interrupción, las rutinas pueden ejecutarse o consultarse sucesivamente para determinar cuál debe atender el evento.
+
+```text
+Interrupción
+      |
+      v
+  Handler A
+      |
+      v
+  Handler B
+      |
+      v
+  Handler C
+```
+
+Esto puede utilizarse cuando varios dispositivos comparten una misma interrupción.
+
+---
+
+## Secuencia completa de una interrupción
+
+```mermaid
+flowchart TD
+    A[CPU ejecutando un programa]
+    A --> B{¿Interrupción pendiente y habilitada?}
+    B -->|No| A
+    B -->|Sí| C[Guardar estado de la CPU]
+    C --> D[Identificar número de interrupción]
+    D --> E[Consultar vector de interrupciones]
+    E --> F[Ejecutar rutina de servicio ISR]
+    F --> G[Restaurar estado de la CPU]
+    G --> H[Continuar programa original]
+    H --> A
+```
+
+---
+
+## Ventajas de las interrupciones
+
+- Evitan que la CPU tenga que consultar constantemente a los dispositivos.
+- Permiten que la CPU realice otras tareas mientras los dispositivos trabajan.
+- Mejoran el aprovechamiento del procesador.
+- Permiten atender eventos externos.
+- Permiten gestionar eventos con diferentes prioridades.
+
+---
+
+## Resumen
+
+Una interrupción permite suspender temporalmente la ejecución de un programa para atender un evento.
+
+```text
+Interrupción  → Solicitud de atención.
+Controlador   → Gestiona las solicitudes.
+Vector        → Permite localizar la rutina.
+ISR           → Atiende la interrupción.
+Retorno       → Continúa el programa original.
+```
+
+> [!IMPORTANT]
+> La finalidad principal de las interrupciones es permitir que la CPU atienda eventos cuando ocurren, sin tener que desperdiciar tiempo consultando constantemente si los dispositivos necesitan atención.
+
+![[Pasted image 20261209224825.png]]
+
+![[Pasted image 20261209224835.png]]
