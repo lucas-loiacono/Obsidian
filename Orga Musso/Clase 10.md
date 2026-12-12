@@ -2299,23 +2299,6 @@ M[2092]   = 20
 
 ![[Pasted image 20261207212523.png]]
 
-![[Pasted image 20261207213234.png]]
-
-![[Pasted image 20261208012535.png]]
-
-![[Pasted image 20261208012553.png]]
-
-![[Pasted image 20261208012637.png]]
-
-![[Pasted image 20261208012939.png]]
-
-![[Pasted image 20261208012956.png]]
-
-![[Pasted image 20261208013041.png]]
-
-![[Pasted image 20261208013056.png]]
-
-![[Pasted image 20261208013201.png]]
 
 # Archivos creados por el ensamblador
 
@@ -2387,6 +2370,26 @@ El ensamblador de dos pasadas resuelve este problema naturalmente:
 - Segunda pasada: genera el código de máquina.
 
 ---
+
+
+![[Pasted image 20261207213234.png]]
+
+![[Pasted image 20261208012535.png]]
+
+![[Pasted image 20261208012553.png]]
+
+![[Pasted image 20261208012637.png]]
+
+![[Pasted image 20261208012939.png]]
+
+![[Pasted image 20261208012956.png]]
+
+![[Pasted image 20261208013041.png]]
+
+![[Pasted image 20261208013056.png]]
+
+![[Pasted image 20261208013201.png]]
+
 
 # Localización del programa en memoria
 
