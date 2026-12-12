@@ -2714,14 +2714,6 @@ Por ejemplo, un salto relativo entre dos instrucciones del mismo módulo puede c
 
 ![[Pasted image 20261208012956.png]]
 
-![[Pasted image 20261208013041.png]]
-
-![[Pasted image 20261208013056.png]]
-
-![[Pasted image 20261208013201.png]]
-
-
-
 # Tipos de archivos objeto
 
 ## Archivo objeto relocalizable
@@ -2779,6 +2771,11 @@ El formato de estos archivos depende del sistema y de la arquitectura para la cu
 
 ---
 
+
+![[Pasted image 20261208013041.png]]
+
+![[Pasted image 20261208013056.png]]
+
 # Carga en memoria (Loader)
 
 El **loader**, o cargador, es el componente encargado de preparar un programa almacenado en disco para su ejecución en memoria principal.
@@ -2824,6 +2821,9 @@ En sistemas modernos, la memoria virtual también permite que distintos procesos
 > El loader prepara el programa para que pueda ejecutarse.
 
 ---
+
+![[Pasted image 20261208013201.png]]
+
 
 # Linking & Loading
 
