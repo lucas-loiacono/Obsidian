@@ -2376,21 +2376,6 @@ El ensamblador de dos pasadas resuelve este problema naturalmente:
 
 ![[Pasted image 20261208012535.png]]
 
-![[Pasted image 20261208012553.png]]
-
-![[Pasted image 20261208012637.png]]
-
-![[Pasted image 20261208012939.png]]
-
-![[Pasted image 20261208012956.png]]
-
-![[Pasted image 20261208013041.png]]
-
-![[Pasted image 20261208013056.png]]
-
-![[Pasted image 20261208013201.png]]
-
-
 # Localización del programa en memoria
 
 En los ejercicios de ARC se utiliza:
@@ -2461,6 +2446,9 @@ y:    2068 + 952 = 3020
 
 El código debe ajustarse para que las referencias que dependan de esas direcciones utilicen las nuevas ubicaciones.
 
+
+![[Pasted image 20261208012553.png]]
+
 ## Responsabilidad del ensamblador
 
 El ensamblador debe:
@@ -2518,6 +2506,8 @@ En sistemas reales, el punto de entrada puede ser una rutina de inicialización 
 > En una de las diapositivas se atribuye al ensamblador la combinación de módulos. En realidad, esta es una responsabilidad del linker.
 
 ---
+
+![[Pasted image 20261208012637.png]]
 
 # Referencias externas
 
@@ -2649,6 +2639,9 @@ flowchart LR
 
 ---
 
+
+![[Pasted image 20261208012939.png]]
+
 # Símbolos relocalizables y absolutos
 
 No todos los símbolos deben modificar su valor cuando se cambia la ubicación de un programa.
@@ -2717,6 +2710,17 @@ Además, no todas las instrucciones necesitan modificarse al relocalizar un mód
 Por ejemplo, un salto relativo entre dos instrucciones del mismo módulo puede conservar su desplazamiento, porque ambas instrucciones se trasladan la misma cantidad.
 
 ---
+
+
+![[Pasted image 20261208012956.png]]
+
+![[Pasted image 20261208013041.png]]
+
+![[Pasted image 20261208013056.png]]
+
+![[Pasted image 20261208013201.png]]
+
+
 
 # Tipos de archivos objeto
 
