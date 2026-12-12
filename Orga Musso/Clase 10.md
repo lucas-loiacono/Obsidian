@@ -878,6 +878,105 @@ Generar código Assembly
 > El front-end comprende y verifica el programa, mientras que el back-end determina cómo implementarlo utilizando las instrucciones y los recursos disponibles en el procesador de destino.
 
 
+
+
+# Análisis léxico, sintáctico y semántico
+
+## 1. Análisis léxico
+
+En el lenguaje humano, el **léxico** hace referencia al vocabulario, es decir, al conjunto de palabras de un idioma.
+
+En programación, el análisis léxico identifica los elementos individuales del código fuente, denominados **tokens**, y verifica que sean reconocidos por el lenguaje.
+
+Estos elementos pueden ser palabras reservadas, identificadores, operadores, constantes y separadores.
+
+### Ejemplo de error léxico
+
+```c
+Total = Precio @ 5;
+```
+
+El símbolo `@` no es un token válido en C.
+
+> [!NOTE]
+> El análisis léxico responde a la pregunta: **¿Qué elementos se escribieron y son válidos?**
+
+---
+
+## 2. Análisis sintáctico
+
+En el lenguaje humano, la **sintaxis** estudia cómo se combinan y organizan las palabras según las reglas gramaticales.
+
+En programación, el análisis sintáctico verifica que los tokens estén correctamente organizados según las reglas del lenguaje.
+
+### Ejemplo de error sintáctico
+
+```c
+Total = Precio * ;
+```
+
+Todos los elementos son válidos individualmente, pero están mal organizados, ya que falta un operando después del operador de multiplicación.
+
+> [!NOTE]
+> El análisis sintáctico responde a la pregunta: **¿Cómo están organizados los elementos?**
+
+---
+
+## 3. Análisis semántico
+
+En el lenguaje humano, la **semántica** estudia el significado de las palabras y las oraciones.
+
+En programación, el análisis semántico verifica que las operaciones tengan sentido y sean válidas según las reglas del lenguaje.
+
+Comprueba principalmente:
+
+- Que las variables estén declaradas.
+- Que los tipos de datos sean compatibles.
+- Que las operaciones estén permitidas.
+- Que se respete el ámbito de las variables.
+
+### Ejemplo de error semántico
+
+```c
+char *Precio = "Hola";
+int Total;
+
+Total = Precio * 5;
+```
+
+La sentencia está correctamente escrita desde el punto de vista léxico y sintáctico, pero es semánticamente incorrecta porque no se puede multiplicar un puntero por un entero.
+
+> [!NOTE]
+> El análisis semántico responde a la pregunta: **¿Tiene sentido y es válida la operación?**
+
+---
+
+## Analogía con el lenguaje humano
+
+| Concepto | Ejemplo incorrecto | Motivo |
+|---|---|---|
+| Léxico | El perro come una @#&. | Elemento no reconocido. |
+| Sintáctico | El perro come una una manzana. | Estructura incorrecta. |
+| Semántico | La piedra come una manzana. | Significado literal incoherente. |
+
+---
+
+## Resumen
+
+| Análisis | Concepto | Qué verifica |
+|---|---|---|
+| Léxico | Vocabulario | Validez de los elementos individuales. |
+| Sintáctico | Gramática | Organización y estructura de los elementos. |
+| Semántico | Significado | Validez de las operaciones. |
+
+> [!IMPORTANT]
+> - **Léxico:** qué escribiste.
+> - **Sintáctico:** cómo lo escribiste.
+> - **Semántico:** si lo que escribiste tiene sentido según las reglas del lenguaje.
+>
+> **Palabras → Estructura → Significado.**
+
+
 ![[Pasted image 20261207205637.png]]
 
 ![[Pasted image 20261207210439.png]]
