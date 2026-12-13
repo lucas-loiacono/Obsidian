@@ -3765,15 +3765,15 @@ Como cada entrada ocupa 4 bytes, para encontrar una entrada debemos multiplicar 
 Dirección relativa = VPN * 4
 ```
 
-| VPN | Dirección relativa (decimal) | Dirección relativa (hexadecimal) |
-|---|---|---|
-| 0 | 0 | 0x00000000 |
-| 1 | 4 | 0x00000004 |
-| 2 | 8 | 0x00000008 |
-| 3 | 12 | 0x0000000C |
-| 4 | 16 | 0x00000010 |
-| ... | ... | ... |
-| 1048575 | 4194300 | 0x003FFFFC |
+| VPN     | Dirección relativa (decimal) | Dirección relativa (hexadecimal) |
+| ------- | ---------------------------- | -------------------------------- |
+| 0       | 0                            | 0x00000000                       |
+| 1       | 4                            | 0x00000004                       |
+| 2       | 8                            | 0x00000008                       |
+| 3       | 12                           | 0x0000000C                       |
+| 4       | 16                           | 0x00000010                       |
+| ...     | ...                          | ...                              |
+| 1048575 | 4194300                      | 0x003FFFFC                       |
 
 Esto es similar a acceder a un arreglo de enteros en C, donde cada entero ocupa 4 bytes.
 
