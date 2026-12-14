@@ -223,12 +223,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Orga Musso/Clase 9.md",
+                "file": "Orga Musso/Clase 8.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Clase 9"
+              "title": "Clase 8"
             }
           }
         ],
@@ -391,7 +391,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 209.5
+    "width": 211.5
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -407,8 +407,8 @@
   },
   "active": "85f5c7325a0c8ef1",
   "lastOpenFiles": [
-    "Orga Musso/Clase 8.md",
     "Orga Musso/Clase 9.md",
+    "Orga Musso/Clase 8.md",
     "Orga Musso/Clase 10.md",
     "Orga Musso/Clase 11.md",
     "Orga Musso/clase 7.md",
